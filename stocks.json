@@ -23,14 +23,14 @@
           "recordMonth": 1,
           "arrivalMonth": 10,
           "tiers": [
-            { "minShares": 1000, "minRecords": 1, "content": "魚沼産コシヒカリ（新米）5kg" }
+            { "minShares": 1000, "minRecords": 1, "content": "魚沼産コシヒカリ（新米）5kg（収穫状況により他産地のコシヒカリに変更あり）" }
           ]
         }
       ],
       "holdingRule": { "type": "none", "summary": "1月末の名簿に1,000株以上。継続保有の条件なし" },
       "sourceUrl": "https://www.sekisuihouse.co.jp/company/financial/holders/yutai/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "2802",
