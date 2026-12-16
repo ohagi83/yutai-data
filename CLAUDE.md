@@ -13,5 +13,9 @@ yutai-app が GitHub Pages から取得する配信データ（stocks.json・hol
 - robots.txt を守る。アクセスとアクセスの間は 6 秒以上空ける。
 - HTTP 403 が返ったら、別の方法（curl、User-Agent の変更など）で取り直さない。review.md の「手動確認」に書いて、その銘柄はそこで止める。
 - 各社の文章は写さない。株数・内容・時期などの事実だけを短くまとめる。
-- verified は人が公式ページで確認するまで false にする。
+- verified は人が公式ページで確認するまで false にする。true にするのは、優待と配当の両方を人が確認したときだけ。
 - sourceUrl と lastChecked は必ず入れる。
+
+## Git
+
+- ユーザーが確認した変更は、ブランチを切って commit し、main へのマージ・push・ブランチ削除まで続けて行ってよい。
