@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "stocks": [
     {
       "code": "1812",
       "name": "鹿島建設",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 146, "paymentMonths": [6, 12], "asOf": "2026-12-16" },
+      "dividend": { "annualPerShare": 146, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "sourceUrl": "https://www.kajima.co.jp/ir/dividend/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "1928",
@@ -51,43 +51,47 @@
         }
       ],
       "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続2回以上（100株以上）。8,000円相当は2,000株以上で連続7回以上" },
+      "caveats": [
+        "200株・1,000株・2,000株の段の公式条件は「基準日にその株数以上」かつ「100株以上で同一株主番号の連続2回以上」。データでは各段の株数で連続2回として判定するため厳しめ",
+        "8,000円相当の段は、2025-03-31以前の名簿では1,000株以上を2,000株以上とみなす（2025-04-01に1株を2株に分割）"
+      ],
       "sourceUrl": "https://www.ajinomoto.co.jp/company/jp/ir/stock/stockholder.html",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "3003",
       "name": "ヒューリック",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16" },
+      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [
         {
           "recordMonth": 12,
           "arrivalMonth": 2,
           "tiers": [
-            { "minShares": 300, "minRecords": 5, "minMonths": 24, "content": "グルメカタログ・グループホテル利用券（各3,000円相当）から2点" }
+            { "minShares": 300, "minRecords": 1, "minMonths": 24, "content": "グルメカタログ・グループホテル利用券（各3,000円相当）から2点" }
           ]
         }
       ],
       "holdingRule": { "type": "period", "sameShareholderNumber": true, "summary": "12月末の名簿に300株以上、同一株主番号で2年以上継続保有（保有開始年の年末から起算）" },
       "sourceUrl": "https://www.hulic.co.jp/ir/stock/compliments.html",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "3091",
       "name": "ブロンコビリー",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16" },
+      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [
         {
           "recordMonth": 6,
           "arrivalMonth": 9,
           "tiers": [
             { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分" },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分" },
-            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分" },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分" },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分" },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分" },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分" },
             { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分" }
           ]
         },
@@ -96,9 +100,9 @@
           "arrivalMonth": 3,
           "tiers": [
             { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分" },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分" },
-            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分" },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分" },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分" },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分" },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分" },
             { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分" }
           ]
         }
@@ -106,7 +110,7 @@
       "holdingRule": { "type": "none", "summary": "6月末・12月末の名簿に100株以上。継続保有の条件なし" },
       "sourceUrl": "https://www.bronco.co.jp/corporate/ir/stock/benefit/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "4519",
@@ -117,7 +121,7 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "sourceUrl": "https://www.chugai-pharm.co.jp/ir/share/shareholder_return.html",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "5803",
@@ -128,7 +132,7 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "sourceUrl": "https://www.fujikura.co.jp/ir/shareholder-return/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "6501",
@@ -139,13 +143,13 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "sourceUrl": "https://www.hitachi.com/ja-jp/ir/stock/dividend/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "7203",
       "name": "トヨタ自動車",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 95, "paymentMonths": [5, 11], "asOf": "2026-03-31", "basis": "previousActual" },
+      "dividend": { "annualPerShare": 100, "paymentMonths": [5, 11], "asOf": "2026-11-05", "basis": "forecast" },
       "benefits": [
         {
           "recordMonth": 3,
@@ -161,18 +165,18 @@
       "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続記録された回数で判定（3回=1年以上、7回=3年以上、11回=5年以上）" },
       "sourceUrl": "https://global.toyota/jp/ir/stock/yutai/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     },
     {
       "code": "8058",
       "name": "三菱商事",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 125, "paymentMonths": [6, 12], "asOf": "2026-12-16" },
+      "dividend": { "annualPerShare": 125, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "sourceUrl": "https://www.mitsubishicorp.com/jp/ja/ir/shareholder/allot/",
       "lastChecked": "2026-12-16",
-      "verified": false
+      "verified": true
     }
   ]
 }
