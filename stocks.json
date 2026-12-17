@@ -28,6 +28,7 @@
         }
       ],
       "holdingRule": { "type": "none", "summary": "1月末の名簿に1,000株以上。継続保有の条件なし" },
+      "splits": [],
       "sourceUrl": "https://www.sekisuihouse.co.jp/company/financial/holders/yutai/",
       "lastChecked": "2026-12-16",
       "verified": true
