@@ -129,6 +129,7 @@
         }
       ],
       "holdingRule": { "type": "none", "summary": "6月末・12月末の名簿に100株以上。継続保有の条件なし" },
+      "splits": [{ "date": "2026-06-29", "ratio": 2 }],
       "sourceUrl": "https://www.bronco.co.jp/corporate/ir/stock/benefit/",
       "lastChecked": "2026-12-16",
       "verified": true
@@ -200,6 +201,7 @@
       "dividend": { "annualPerShare": 125, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2023-12-28", "ratio": 3 }],
       "sourceUrl": "https://www.mitsubishicorp.com/jp/ja/ir/shareholder/allot/",
       "lastChecked": "2026-12-16",
       "verified": true
