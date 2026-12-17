@@ -23,7 +23,7 @@
           "recordMonth": 1,
           "arrivalMonth": 10,
           "tiers": [
-            { "minShares": 1000, "minRecords": 1, "content": "魚沼産コシヒカリ（新米）5kg（収穫状況により他産地のコシヒカリに変更あり）" }
+            { "minShares": 1000, "minRecords": 1, "content": "魚沼産コシヒカリ（新米）5kg（収穫状況により他産地のコシヒカリに変更あり）", "category": "rice", "value": { "amount": 5, "unit": "kg" } }
           ]
         }
       ],
@@ -42,19 +42,16 @@
           "recordMonth": 3,
           "arrivalMonth": 7,
           "tiers": [
-            { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当" },
-            { "minShares": 200, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当" },
-            { "minShares": 1000, "minRecords": 2, "content": "自社グループ製品または寄付 4,000円相当" },
-            { "minShares": 2000, "minRecords": 2, "content": "自社グループ製品または寄付 5,000円相当" },
-            { "minShares": 2000, "minRecords": 7, "content": "自社グループ製品または寄付 8,000円相当" }
+            { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当", "category": "own_products" },
+            { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products" },
+            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 4,000円相当", "category": "own_products" },
+            { "minShares": 2000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 5,000円相当", "category": "own_products" },
+            { "minShares": 2000, "minRecords": 7, "content": "自社グループ製品または寄付 8,000円相当", "category": "own_products" }
           ]
         }
       ],
       "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続2回以上（100株以上）。8,000円相当は2,000株以上で連続7回以上" },
-      "caveats": [
-        "200株・1,000株・2,000株の段の公式条件は「基準日にその株数以上」かつ「100株以上で同一株主番号の連続2回以上」。データでは各段の株数で連続2回として判定するため厳しめ",
-        "8,000円相当の段は、2025-03-31以前の名簿では1,000株以上を2,000株以上とみなす（2025-04-01に1株を2株に分割）"
-      ],
+      "splits": [{ "date": "2025-03-28", "ratio": 2 }],
       "sourceUrl": "https://www.ajinomoto.co.jp/company/jp/ir/stock/stockholder.html",
       "lastChecked": "2026-12-16",
       "verified": true
@@ -69,7 +66,7 @@
           "recordMonth": 12,
           "arrivalMonth": 2,
           "tiers": [
-            { "minShares": 300, "minRecords": 1, "minMonths": 24, "content": "グルメカタログ・グループホテル利用券（各3,000円相当）から2点" }
+            { "minShares": 300, "minRecords": 1, "minMonths": 24, "content": "グルメカタログ・グループホテル利用券（各3,000円相当）から2点", "category": "catalog" }
           ]
         }
       ],
@@ -88,22 +85,46 @@
           "recordMonth": 6,
           "arrivalMonth": 9,
           "tiers": [
-            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分" },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分" },
-            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分" },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分" },
-            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分" }
+            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分（お米 2kg との交換も可）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分（お米 4kg との交換も可）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分（お米 5kg との交換も可）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分（お米 10kg との交換も可）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
+          ]
+        },
+        {
+          "recordMonth": 6,
+          "effectiveFrom": "2026-12-31",
+          "arrivalMonth": 9,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分", "category": "meal_discount", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分", "category": "meal_discount", "value": { "amount": 8000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
           ]
         },
         {
           "recordMonth": 12,
           "arrivalMonth": 3,
           "tiers": [
-            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分" },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分" },
-            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分" },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分" },
-            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分" }
+            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分（お米 2kg との交換も可）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分（お米 4kg との交換も可）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分（お米 5kg との交換も可）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分（お米 10kg との交換も可）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
+          ]
+        },
+        {
+          "recordMonth": 12,
+          "effectiveFrom": "2026-12-31",
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 3,000円分", "category": "meal_discount", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 5,000円分", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 8,000円分", "category": "meal_discount", "value": { "amount": 8000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
           ]
         }
       ],
@@ -119,6 +140,7 @@
       "dividend": { "annualPerShare": 132, "paymentMonths": [3, 8], "asOf": "2026-12-16" },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2020-06-29", "ratio": 3 }],
       "sourceUrl": "https://www.chugai-pharm.co.jp/ir/share/shareholder_return.html",
       "lastChecked": "2026-12-16",
       "verified": true
@@ -141,6 +163,7 @@
       "dividend": { "annualPerShare": 50, "paymentMonths": [6, 11], "asOf": "2026-03-31", "basis": "previousActual" },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2018-09-26", "ratio": 0.2 }, { "date": "2024-06-27", "ratio": 5 }],
       "sourceUrl": "https://www.hitachi.com/ja-jp/ir/stock/dividend/",
       "lastChecked": "2026-12-16",
       "verified": true
@@ -154,15 +177,18 @@
         {
           "recordMonth": 3,
           "arrivalMonth": 5,
+          "requiresApplication": true,
+          "applicationNote": "5月下旬に届く案内に沿い、TOYOTA Wallet アプリを入れて登録すると受け取れる（グッズへの変更・抽選も案内から申し込む）",
           "tiers": [
-            { "minShares": 100, "minRecords": 1, "content": "TOYOTA Wallet残高 500円分（ほかに抽選企画へ応募可）" },
-            { "minShares": 100, "minRecords": 3, "content": "TOYOTA Wallet残高 1,000円分" },
-            { "minShares": 100, "minRecords": 7, "content": "TOYOTA Wallet残高 3,000円分" },
-            { "minShares": 1000, "minRecords": 11, "content": "TOYOTA Wallet残高 30,000円分（トヨタグッズ等への変更可）" }
+            { "minShares": 100, "minRecords": 1, "content": "TOYOTA Wallet残高 500円分（ほかに抽選企画へ応募可）", "category": "points", "value": { "amount": 500, "unit": "円" } },
+            { "minShares": 100, "minRecords": 3, "content": "TOYOTA Wallet残高 1,000円分", "category": "points", "value": { "amount": 1000, "unit": "円" } },
+            { "minShares": 100, "minRecords": 7, "content": "TOYOTA Wallet残高 3,000円分", "category": "points", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 11, "content": "TOYOTA Wallet残高 30,000円分（トヨタグッズ等への変更可）", "category": "points", "value": { "amount": 30000, "unit": "円" } }
           ]
         }
       ],
       "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続記録された回数で判定（3回=1年以上、7回=3年以上、11回=5年以上）" },
+      "splits": [{ "date": "2021-09-29", "ratio": 5 }],
       "sourceUrl": "https://global.toyota/jp/ir/stock/yutai/",
       "lastChecked": "2026-12-16",
       "verified": true
