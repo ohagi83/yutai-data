@@ -79,9 +79,9 @@ HTTP 403 を返したサイトは、別の方法で取り直さずにここに�
 
 | 銘柄 | 項目 | 理由 |
 | --- | --- | --- |
-| 3003 ヒューリック | splits | 分割・併合の履歴を確かめられる公式の資料を開けなかったので止めた。有価証券報告書の一覧（https://www.hulic.co.jp/ir/library/annual/ ）は外部の配信元（eir-parts.net）から読み込まれていて、こちらでは読めない。株式情報（https://www.hulic.co.jp/ir/stock/basic/ ・ https://www.hulic.co.jp/ir/stock/shareholder/ ）には履歴の記載なし。splits は書いていない |
+| 3003 ヒューリック | splits | 分割・併合の履歴を確かめられる公式の資料を開けなかったので止めた。有価証券報告書の一覧（https://www.hulic.co.jp/ir/library/annual/ ）は外部の配信元（eir-parts.net）から読み込まれていて、こちらでは読めない。株式情報（https://www.hulic.co.jp/ir/stock/basic/ ・ https://www.hulic.co.jp/ir/stock/shareholder/ ）には履歴の記載なし。ユーザーが見つけたのは 2005〜2007年の 1→1.1 の分割（毎年7月1日）だけで、2016年以降に分割・併合がないことの公式の確認先はまだない。splits は書いていない |
 | 5803 フジクラ | splits | 株式基本情報（https://www.fujikura.co.jp/ir/basic-information/ 「株式状況」の注記）に「2026-04-01 を効力発生日として 1株を6株に分割」とあるが、基準日が書かれていない。分割のお知らせと有価証券報告書の一覧（https://www.fujikura.co.jp/ir/securities/ ・ https://www.fujikura.co.jp/ir/financials/ ）は外部の配信元（eir-parts.net）から読み込まれていて読めないので止めた。2016年以降のほかの履歴も確かめられていない。splits は書いていない |
-| 1812 鹿島建設 | splits | 配当表の注記（https://www.kajima.co.jp/ir/dividend/ ）から 2018年度中の株式併合があったと読めるが、日付も比率も書かれていない。有価証券報告書の一覧（https://www.kajima.co.jp/ir/yuho/ ）と適時開示の一覧は外部の配信元（xj-storage）から読み込まれていて読めないので止めた。splits は書いていない |
+| 1812 鹿島建設 | splits | 2018-10-01 付で 2株を1株に併合（あわせて単元株式数を 1,000株から 100株に変更）したことはユーザーが確認済み（2026-12-17）。ただし基準日と、併合後の単位での売買開始日が分からず、権利落ち日を決められないので splits は書いていない。確認先は併合のお知らせの「日程」の部分。有価証券報告書の一覧（https://www.kajima.co.jp/ir/yuho/ ）と適時開示の一覧は外部の配信元（xj-storage）から読み込まれていて読めない |
 | 2802 味の素 | requiresApplication | 2,000円相当以上は「株主様専用 WEB サイトで複数の候補から申し込める」とあるが、申し込まないと届かないのかは書かれていない |
 | 3003 ヒューリック | requiresApplication | カタログなどから 2 点を選ぶ形だが、申し込み方法の書かれたご案内 PDF の文字を読み取れなかった |
 | 2802, 3003, 3091 | effectiveFrom | 味の素（2026-03-31 から）とヒューリック（2025-12-31 から）の変更は済んでいて、この先の変更予定は見つからなかった。ブロンコビリーは上のとおり入れた |
