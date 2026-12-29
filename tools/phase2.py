@@ -426,11 +426,12 @@ def same_event(e, m):
         return True
     if e["recordDate"] and e["recordDate"] == m["recordDate"]:
         return True
-    eff = e["effectiveDate"] or m["effectiveDate"]
-    rec = e["recordDate"] or m["recordDate"]
-    if eff and rec:
-        d = (dt.date.fromisoformat(eff) - dt.date.fromisoformat(rec)).days
-        return 0 < d <= 14
+    # 片方の効力発生日と、もう片方の基準日が2週間以内なら同じ分割
+    for a, b in ((e, m), (m, e)):
+        if a["effectiveDate"] and b["recordDate"] and not (a["recordDate"] and b["effectiveDate"]):
+            d = (dt.date.fromisoformat(a["effectiveDate"]) - dt.date.fromisoformat(b["recordDate"])).days
+            if 0 < d <= 14:
+                return True
     return False
 
 
@@ -593,6 +594,8 @@ def read_a(code, meta, ann, half):
         pending = None  # 縦に並んだ表（「基準日 | 日付」の次の行が「効力発生日 | 日付」）
         for r in table_rows(b["html"]):
             ds = dates_in(" ".join(r))
+            if re.search(r"自\s*\S*\d{1,2}日\s*至", norm(" ".join(r))):
+                ds = []
             if len(ds) >= 2:
                 rec, eff = ds[-2], ds[-1]
                 if fy_start <= rec <= fy_end and eff >= rec:
@@ -678,8 +681,9 @@ def read_b(code, meta, ann, half):
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
-    for mm in re.finditer(r"配当に関する事項|配当金の?支払額", t):
-        chunk = norm(t[mm.end():mm.end() + 4000].replace("\n", " "))
+    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s", t):
+        chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
+        chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
         # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
         for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
