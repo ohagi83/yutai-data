@@ -349,6 +349,7 @@ def split_events_from_rows(sec, texts=()):
     starts = []
     for n in refs:
         mm = re.search(r"(?:\(注\)\s*|\s|^)%d\s*[.．)）]\s*" % n, notes_text) or \
+            re.search(r"\(注\s*%d\s*\)\s*(?!\|)" % n, notes_text) or \
             re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック)" % n, notes_text)
         if mm:
             starts.append((mm.start(), mm.end(), n))
@@ -546,10 +547,14 @@ def parse_zip(body):
         for m in re.finditer(r'<jpcrp_cor:%s contextRef="([^"]+)"[^>]*>(.*?)</jpcrp_cor:%s>' % (tag, tag), xbrl, re.S):
             blocks.setdefault(tag, []).append({"context": m.group(1), "html": html.unescape(m.group(2))})
     # IFRS など jpcrp 以外の配当の注記（例：jpigp_cor の配当金の注記）
-    for m in re.finditer(r'<((?:jp\w+_cor|ifrs-full):\w*Dividend\w*TextBlock) contextRef="([^"]+)"[^>]*>(.*?)</\1>', xbrl, re.S):
-        if not m.group(1).startswith("jpcrp_cor:"):
+    # （資本の注記の中に配当の表があるものも：配当と効力発生日の両方が出てくるテキストブロック）
+    for m in re.finditer(r'<((?:jp\w+_cor|ifrs-full):\w*TextBlock) contextRef="([^"]+)"[^>]*>(.*?)</\1>', xbrl, re.S):
+        body_ = html.unescape(m.group(3))
+        if m.group(1).startswith("jpcrp_cor:"):
+            continue
+        if "Dividend" in m.group(1) or ("配当" in body_ and "効力発生日" in body_ and "基準日" in body_):
             blocks.setdefault("OtherDividendNotesTextBlock", []).append(
-                {"context": m.group(2), "tag": m.group(1), "html": html.unescape(m.group(3))})
+                {"context": m.group(2), "tag": m.group(1), "html": body_})
     facts = {}  # テキストブロック以外の短い値は全部残す（あとで別の項目を読むときに取り直さないため）
     for m in re.finditer(r'<jpcrp_cor:(\w+) contextRef="([^"]+)"[^>]*>([^<]{0,300})</jpcrp_cor:\1>', xbrl):
         if not m.group(1).endswith("TextBlock"):
