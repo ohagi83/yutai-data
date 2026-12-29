@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-29",
+  "stocks": [
+    {
+      "code": "1812",
+      "name": "鹿島建設",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 146, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
+      "benefits": [],
+      "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [],
+      "sourceUrl": "https://www.kajima.co.jp/ir/dividend/",
+      "lastChecked": "2026-12-16",
+      "verified": true
+    },
+    {
+      "code": "1928",
+      "name": "積水ハウス",
+      "recordMonths": [1, 7],
+      "dividend": { "annualPerShare": 145, "paymentMonths": [4, 9], "asOf": "2026-12-16" },
+      "benefits": [
+        {
+          "recordMonth": 1,
+          "arrivalMonth": 10,
+          "tiers": [
+            { "minShares": 1000, "minRecords": 1, "content": "魚沼産コシヒカリ（新米）5kg（収穫状況により他産地のコシヒカリに変更あり）", "category": "rice", "value": { "amount": 5, "unit": "kg" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "none", "summary": "1月末の名簿に1,000株以上。継続保有の条件なし" },
+      "splits": [],
+      "sourceUrl": "https://www.sekisuihouse.co.jp/company/financial/holders/yutai/",
+      "lastChecked": "2026-12-16",
+      "verified": true
+    }
+  ]
+}

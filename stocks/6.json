@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-29",
+  "stocks": [
+    {
+      "code": "6501",
+      "name": "日立製作所",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 50, "paymentMonths": [6, 11], "asOf": "2026-03-31", "basis": "previousActual" },
+      "benefits": [],
+      "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2018-09-26", "ratio": 0.2 }, { "date": "2024-06-27", "ratio": 5 }],
+      "sourceUrl": "https://www.hitachi.com/ja-jp/ir/stock/dividend/",
+      "lastChecked": "2026-12-16",
+      "verified": true
+    }
+  ]
+}

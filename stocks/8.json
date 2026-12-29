@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-29",
+  "stocks": [
+    {
+      "code": "8058",
+      "name": "三菱商事",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 125, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
+      "benefits": [],
+      "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2023-12-28", "ratio": 3 }],
+      "sourceUrl": "https://www.mitsubishicorp.com/jp/ja/ir/shareholder/allot/",
+      "lastChecked": "2026-12-16",
+      "verified": true
+    }
+  ]
+}

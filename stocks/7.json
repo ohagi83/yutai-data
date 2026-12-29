@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-29",
+  "stocks": [
+    {
+      "code": "7203",
+      "name": "トヨタ自動車",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 100, "paymentMonths": [5, 11], "asOf": "2026-11-05", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 5,
+          "requiresApplication": true,
+          "applicationNote": "5月下旬に届く案内に沿い、TOYOTA Wallet アプリを入れて登録すると受け取れる（グッズへの変更・抽選も案内から申し込む）",
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "TOYOTA Wallet残高 500円分（ほかに抽選企画へ応募可）", "category": "points", "value": { "amount": 500, "unit": "円" } },
+            { "minShares": 100, "minRecords": 3, "content": "TOYOTA Wallet残高 1,000円分", "category": "points", "value": { "amount": 1000, "unit": "円" } },
+            { "minShares": 100, "minRecords": 7, "content": "TOYOTA Wallet残高 3,000円分", "category": "points", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 11, "content": "TOYOTA Wallet残高 30,000円分（トヨタグッズ等への変更可）", "category": "points", "value": { "amount": 30000, "unit": "円" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続記録された回数で判定（3回=1年以上、7回=3年以上、11回=5年以上）" },
+      "splits": [{ "date": "2021-09-29", "ratio": 5 }],
+      "sourceUrl": "https://global.toyota/jp/ir/stock/yutai/",
+      "lastChecked": "2026-12-16",
+      "verified": true
+    }
+  ]
+}
