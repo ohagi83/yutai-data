@@ -233,6 +233,7 @@ SPLIT_TEXT_RE = [
     re.compile(r"(\d+)株につき[、,]?\s*(\d+)株"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株とする(?:株式)?(?:分割|併合)"),
+    re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
 ]
@@ -279,7 +280,8 @@ def split_events_from_text(t):
         eff = None
         e = re.search(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D, ctx) or re.search(D + r"\s*を効力発生日", ctx)
         if not e:
-            for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx):
+            end = ctx.find("。", m.end() - lo)
+            for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx[:end if end >= 0 else len(ctx)]):
                 if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)", ctx[c.end():c.end() + 20]):
                     e = c
                     break
@@ -301,7 +303,27 @@ ROW_RE = re.compile(D + r"\s*\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)")
 NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
 
 
-def split_events_from_rows(sec):
+RANGE_RE = re.compile(D + r"\s*[~〜～]\s*" + D)
+
+
+def resolve_range(start, end, ratio, texts):
+    """推移の表の期間の行（「4月1日〜3月31日」）の分割・併合：書類の文から、同じ比率で期間内の日付を探す。"""
+    found = set()
+    for tx in texts:
+        for e in split_events_from_text(tx or ""):
+            d = e["effectiveDate"]
+            if d and abs(e["ratio"] - ratio) < 1e-6 and start.isoformat() <= d <= end.isoformat():
+                found.add((d, e["recordDate"]))
+    days = {d for d, _ in found}
+    if len(days) == 1:
+        d = days.pop()
+        rec = next((r for dd, r in found if dd == d and r), None)
+        return {"effectiveDate": d, "recordDate": rec, "ratio": ratio}
+    return {"effectiveDate": None, "recordDate": None, "ratio": ratio,
+            "unresolved": f"{start.isoformat()}〜{end.isoformat()}"}
+
+
+def split_events_from_rows(sec, texts=()):
     """推移の表の文：行の「(注)n」と注記 n の文を結び、注記に分割・併合と比率があれば行の日付を効力発生日にする。"""
     rows = list(ROW_RE.finditer(sec))
     if not rows:
@@ -338,6 +360,8 @@ def split_events_from_rows(sec):
     out = []
     for r in rows:
         day = dates_in(r.group(1))[0]
+        rg = RANGE_RE.search(sec[max(0, r.start() - 40):r.end()])
+        start = dates_in(rg.group(1))[0] if rg and dates_in(rg.group(2))[0] == day else None
         for n in re.findall(r"\d+", (r.group(2) or "") + (r.group(3) or "") or "0"):
             note = notes.get(int(n), "")
             if not re.search(r"分割|併合", note):
@@ -351,7 +375,10 @@ def split_events_from_rows(sec):
                 if mm:
                     a, b = int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))
                     if a and b and a != b:
-                        out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)})
+                        if start:
+                            out.append(resolve_range(start, day, round(b / a, 6), texts))
+                        else:
+                            out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)})
                     break
     return out
 
@@ -435,6 +462,10 @@ def same_event(e, m):
     return False
 
 
+def unresolved_splits(events):
+    return sorted({f"{e['unresolved']} 1→{e['ratio']:g}" for e in events if e.get("unresolved") and e["unresolved"][-10:] >= WINDOW_START.isoformat()})
+
+
 def merge_splits(events):
     """同じ分割の重複をまとめる。効力発生日か基準日が同じ、または基準日の2週間以内に効力発生日がある同じ比率。"""
     merged = []
@@ -456,7 +487,7 @@ def in_window(e):
 
 def finish_splits(events):
     out = []
-    for e in merge_splits(events):
+    for e in merge_splits([e for e in events if not e.get("unresolved")]):
         if not in_window(e):
             continue
         rec = e["recordDate"]
@@ -630,9 +661,19 @@ def read_a(code, meta, ann, half):
                     continue
                 ratio = bal / (bal - inc)
                 if ratio >= 1.5 and abs(ratio - round(ratio)) < 0.01:
-                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": float(round(ratio))})
+                    ratio = float(round(ratio))
                 elif 0 < ratio < 0.75 and abs(1 / ratio - round(1 / ratio)) < 0.01:
-                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": round(1 / round(1 / ratio), 6)})
+                    ratio = round(1 / round(1 / ratio), 6)
+                else:
+                    continue
+                rg = RANGE_RE.search(norm(r[0]))
+                if rg:  # 期間の行：日付は文から探す
+                    events.append(resolve_range(dates_in(rg.group(1))[0], dates_in(rg.group(2))[0], ratio,
+                                                (ann["text"], (half or {}).get("text"))))
+                else:
+                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": ratio})
+            # 推移の表の注記の文に、日付つきで書かれた分割・併合（表の行に出ないもの）
+            events += split_events_from_text(re.split(r"\(注\)", html_text(b["html"]), 1)[-1]) if "(注)" in norm(html_text(b["html"])) else []
         for tag in A_TEXTBLOCKS[5:]:
             for b in doc["blocks"].get(tag, []):
                 events += split_events_from_text(html_text(b["html"]))
@@ -641,6 +682,7 @@ def read_a(code, meta, ann, half):
             ((half or {}).get("blocks", {}).get("ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock", [])):
         events += [e for e in split_events_from_text(html_text(b["html"])) if e["recordDate"]]
     res["splits"] = finish_splits(events)
+    res["unresolvedSplits"] = unresolved_splits(events)
 
     ind = [f for f in ann["facts"].get("NumberOfShareholdersIndividualsAndOthers", []) if f["context"].startswith("CurrentYearInstant")]
     res["individuals"] = int(to_num(ind[0]["value"])) if ind else None
@@ -663,11 +705,11 @@ def read_b(code, meta, ann, half):
     res = {}
     ops = section(t, r"株式事務の概要\s*】", r"第\s*7\s*【|提出会社の参考情報")
     flat = norm(ops.replace("\n", " "))
-    m = re.search(r"剰余金の配当の基準日\s*\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
+    m = re.search(r"剰余金の配当の基準日\s*(?:\(注\s*\d*\)\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "")
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"株主に対する特典\s*(?:\(注\)\s*\d*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:\(注\)|（注）|$)", flat)
+    m = re.search(r"株主に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:\(注\)|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     res["benefit"], _ = classify_benefit(benefit)
 
@@ -702,10 +744,11 @@ def read_b(code, meta, ann, half):
         tt = doc["text"]
         sec = norm(section(tt, r"発行済株式総数、資本金等の推移\s*】", r"【", 8000).replace("\n", " "))
         events += split_events_from_text(sec)
-        events += split_events_from_rows(sec)
+        events += split_events_from_rows(sec, (ann["text"], (half or {}).get("text")))
         for mm in re.finditer(r"重要な後発事象", tt):
             events += split_events_from_text(tt[mm.end():mm.end() + 3000])
     res["splits"] = finish_splits(events)
+    res["unresolvedSplits"] = unresolved_splits(events)
 
     ind = ann["inline"].get("NumberOfShareholdersIndividualsAndOthers", [])
     ind = [f for f in ind if f["context"].startswith("CurrentYearInstant")]
@@ -778,6 +821,8 @@ def process(code, meta, raw=None):
     for s in a["splits"]:
         if not s["recordDate"]:
             notes.append(f"分割・併合（{s['effectiveDate']}）の基準日が書類に無く、権利落ち日を出せない")
+    if a.get("unresolvedSplits"):
+        notes.append("分割・併合の効力発生日を書類から決められない（splits は入れない）：" + ",".join(a["unresolvedSplits"]))
     if not a["paymentMonths"]:
         notes.append("支払月を効力発生日から出せない")
     if meta.get("corrections"):
@@ -798,7 +843,7 @@ def process(code, meta, raw=None):
         "dividend": {"annualPerShare": a["annualPerShare"], "interimPerShare": a["interimPerShare"],
                      "rowsSum": a["rowsSum"], "rows": a["dividendRows"],
                      "paymentMonths": a["paymentMonths"], "paymentByRecordMonth": a["paymentByRecordMonth"]},
-        "splits": a["splits"],
+        "splits": None if a.get("unresolvedSplits") else a["splits"],
         "individuals": a["individuals"],
         "website": a["website"],
         "mismatches": mism,
