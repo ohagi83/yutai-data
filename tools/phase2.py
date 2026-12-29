@@ -238,9 +238,23 @@ SPLIT_TEXT_RE = [
 D = r"((?:\d{4}|(?:明治|大正|昭和|平成|令和)\s*(?:\d{1,2}|元))\s*年\s*\d{1,2}月\s*\d{1,2}日)(?:\s*\([^)]*\))?"
 
 
+def fill_same_year(t):
+    """「同年10月1日」の「同年」を、その前に出てきた年に置き換える。"""
+    out, last = [], None
+    pos = 0
+    for m in re.finditer(r"(\d{4})年|同年(?=\s*\d{1,2}月)", t):
+        if m.group(1):
+            last = m.group(1)
+        elif last:
+            out.append(t[pos:m.start()] + last + "年")
+            pos = m.end()
+    out.append(t[pos:])
+    return "".join(out)
+
+
 def split_events_from_text(t):
     """文から分割・併合（効力発生日・比率・基準日）を拾う。分割・併合の語の前後の範囲から探す。"""
-    t = norm(t)
+    t = fill_same_year(norm(t))
     out = []
     for m in re.finditer(r"株\s?式\s?(?:の\s?)?分\s?割|株\s?式\s?(?:の\s?)?併\s?合", t):
         lo = max(t.rfind("。", 0, m.start()) + 1, m.start() - 200, 0)
@@ -290,7 +304,7 @@ def split_events_from_rows(sec):
     """推移の表の文：行の「(注)n」と注記 n の文を結び、注記に分割・併合と比率があれば行の日付を効力発生日にする。"""
     rows = list(ROW_RE.finditer(sec))
     if not rows:
-        dated = [m for m in re.finditer(D + r"\s*\|", sec)]
+        dated = [m for m in re.finditer(r"(?<![~〜～]\s)" + D + r"\s*\|", sec) if not re.search(r"[~〜～]\s*$", sec[max(0, m.start() - 3):m.start()])]
         k = sec.find("(注)")
         if len(dated) == 1 and k >= 0 and re.search(r"分割|併合", sec[k:]):
             note = sec[k:]
@@ -661,7 +675,7 @@ def read_b(code, meta, ann, half):
     for mm in re.finditer(r"配当に関する事項|配当金の?支払額", t):
         chunk = norm(t[mm.end():mm.end() + 4000].replace("\n", " "))
         # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
-        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
+        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
             if fy_start <= rec <= fy_end and eff > rec:
                 pay.setdefault(rec.month, eff.month)
@@ -731,7 +745,19 @@ def process(code, meta, raw=None):
         a[k], dropped_a = drop_before_listing(a[k], a["listingDate"])
         b[k], _ = drop_before_listing(b[k], a["listingDate"])
     mism = compare(a, b)
-    if a["annualPerShare"] != a["rowsSum"]:
+    adjusted = None
+    if a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] and len(a["dividendRows"]) >= 2:
+        fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
+        for s in a["splits"]:
+            eff = s.get("effectiveDate") or s.get("recordDate")
+            if eff and fy_s <= eff <= fy_e:
+                rows_ = a["dividendRows"]
+                cand = round(sum(rows_[:-1]) / s["ratio"] + rows_[-1], 2)
+                if abs(cand - a["annualPerShare"]) < 0.01:
+                    adjusted = (s, cand)
+    if adjusted:
+        notes.append(f"期中の分割（{adjusted[0]['effectiveDate']} 1→{adjusted[0]['ratio']:g}）の前の配当を分割後に直すと、主要な経営指標の年額と一致")
+    elif a["annualPerShare"] != a["rowsSum"]:
         mism.append({"field": "annualPerShare", "label": "配当の年額",
                      "place": "A：主要な経営指標等の推移「1株当たり配当額」／B：配当政策「当事業年度に係る剰余金の配当」の合計",
                      "a": a["annualPerShare"], "b": a["rowsSum"]})
