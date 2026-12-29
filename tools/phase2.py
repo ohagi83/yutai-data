@@ -610,6 +610,16 @@ def read_a(code, meta, ann, half):
         if f["context"].startswith("FilingDateInstant"):
             amounts[f["context"]] = to_num(f["value"])
     pol_html = "".join(b["html"] for b in ann["blocks"].get("DividendPolicyTextBlock", [])[:1])
+    # 配当政策の表に株式の種類の列があるとき、普通株式以外（種類株式・優先株式）の行は除く
+    data_rows = [r for r in table_rows(pol_html) if r and any(dates_in(c) for c in r[:2])]
+    if amounts and any(re.search(r"優先\s*株|種類\s*株式", " ".join(r)) for r in data_rows) and len(data_rows) == len(amounts):
+        keys = sorted(amounts)
+        for k, r in zip(keys, data_rows):
+            if re.search(r"優先\s*株|種類\s*株式", " ".join(r)) and "普通株式" not in " ".join(r):
+                del amounts[k]
+        if not amounts:
+            amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
+            notes.append("配当政策の表は普通株式以外の株式の配当だけ")
     if not amounts and "優先株" in html_text(pol_html):
         notes.append("配当政策の表に優先株式の配当があり、表から普通株式の配当を決められない")
     elif not amounts:  # タグが無いときは、配当政策の表（決議年月日｜総額｜1株当たり配当額）を読む
@@ -623,8 +633,8 @@ def read_a(code, meta, ann, half):
                     v = to_num(r[len(r) - 1 - col])
                     if v is not None:
                         amounts[f"row{i:03d}"] = v
-    res["dividendRows"] = [amounts[k] for k in sorted(amounts)]
-    res["rowsSum"] = round(sum(v for v in amounts.values() if v is not None), 2) if amounts else None
+    res["dividendRows"] = [amounts[k] for k in sorted(amounts) if amounts[k] is not None]
+    res["rowsSum"] = round(sum(res["dividendRows"]), 2) if res["dividendRows"] else None
     # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
     def current(tag):
         fs = [f for f in ann["facts"].get(tag, []) if f["context"].startswith("CurrentYearDuration")]
@@ -655,7 +665,7 @@ def read_a(code, meta, ann, half):
             if has_head and head is None:  # 配当の表の見出しより前の表（自己株式の取得など）は読まない
                 ds = []
             if re.search(r"自\s*\S*\d{1,2}日\s*至", norm(" ".join(r))) or re.search(r"[~〜～]", " ".join(r)) \
-                    or any("優先株" in c for c in r):  # 期間の行・自己株式の取得期間・優先株式の配当は除く
+                    or any(re.search(r"優先\s*株|種類\s*株式", c) for c in r):  # 期間の行・自己株式の取得期間・優先株式の配当は除く
                 ds = []
             if len(ds) >= 2:
                 rec, eff = ds[-2], ds[-1]
@@ -663,19 +673,19 @@ def read_a(code, meta, ann, half):
                     rd, ed = dates_in(r[len(r) - 1 - head[0]]), dates_in(r[len(r) - 1 - head[1]])
                     if rd and ed:
                         rec, eff = rd[0], ed[0]
-                if fy_start <= rec <= fy_end and eff >= rec:
+                if fy_start <= rec <= fy_end and 0 <= (eff - rec).days <= 200:
                     pay[rec.month] = eff.month
                 pending = None
             elif len(ds) == 1 and r and "基準日" in r[0]:
                 pending = ds[0]
             elif len(ds) == 1 and r and "効力発生日" in r[0] and pending:
-                if fy_start <= pending <= fy_end and ds[0] >= pending:
+                if fy_start <= pending <= fy_end and 0 <= (ds[0] - pending).days <= 200:
                     pay[pending.month] = ds[0].month
                 pending = None
         if not pay:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの
             for r in re.finditer(r"基準日\s*" + D + r"\s*\d?\s*効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
                 rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
-                if fy_start <= rec <= fy_end and eff >= rec:
+                if fy_start <= rec <= fy_end and 0 <= (eff - rec).days <= 200:
                     pay[rec.month] = eff.month
     res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
     res["paymentMonths"] = sorted(set(pay.values()))
@@ -760,23 +770,26 @@ def read_b(code, meta, ann, half):
     for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s", t):
         chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
         chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
+        if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
+            continue
         # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
         mid = re.search(r"基準日\s*\|\s*(?:決議日|決議年月日)\s*\|\s*効力発生日", chunk)
         if mid:  # 「基準日 | 決議日 | 効力発生日」の順の表
             for r in re.finditer(r"\|\s*" + D + r"\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
                 rec, eff = dates_in(r.group(1))[0], dates_in(r.group(3))[0]
-                if fy_start <= rec <= fy_end and eff > rec:
+                if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
             continue
         for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
-            if "優先株" in chunk[max(0, r.start() - 50):r.start()]:
+            seg = re.split(r"取締役会|株主総会|決議", chunk[max(0, r.start() - 80):r.start()])[-1]  # この行の中だけ
+            if re.search(r"優先\s*株|種類\s*株式", seg):
                 continue
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
-            if fy_start <= rec <= fy_end and eff > rec:
+            if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
         for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*効力発生日\s*\|?\s*" + D, chunk):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
-            if fy_start <= rec <= fy_end and eff > rec:
+            if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
     res["paymentMonths"] = sorted(set(pay.values()))
 
