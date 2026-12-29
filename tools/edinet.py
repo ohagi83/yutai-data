@@ -6,6 +6,7 @@ API キーは環境変数 EDINET_API_KEY から読む（コードやリポジト
   python -I tools/edinet.py list  <証券コード4桁> <開始日 YYYY-MM-DD> <終了日 YYYY-MM-DD>
   python -I tools/edinet.py fetch <docID> <保存先フォルダ>
   python -I tools/edinet.py fetchzip <docID> <保存先フォルダ>   # 本文 HTML 入りの ZIP
+  python -I tools/edinet.py index <開始日> <終了日> <保存先フォルダ>   # 全上場会社の有報・半期の目次（日ごと・再開可）
 
 list は期間内の毎日の書類一覧を取り、その銘柄の有価証券報告書（docTypeCode 120）と
 半期報告書（160）を表示する。アクセスの間は 6 秒以上空ける。
@@ -84,8 +85,38 @@ def fetch_zip(doc_id, outdir):
     print("saved", path)
 
 
+INDEX_FIELDS = ("docID", "secCode", "edinetCode", "filerName", "docTypeCode", "periodStart", "periodEnd",
+                "submitDateTime", "docDescription", "parentDocID", "withdrawalStatus", "xbrlFlag")
+
+
+def build_index(start, end, outdir):
+    """期間内の毎日の書類一覧から、上場会社（secCode あり）の有報・訂正有報・半期報告書だけを
+    outdir/YYYY-MM-DD.json に保存する。保存済みの日は取り直さない（途中から再開できる）。"""
+    os.makedirs(outdir, exist_ok=True)
+    day = dt.date.fromisoformat(start)
+    last = dt.date.fromisoformat(end)
+    while day <= last:
+        path = os.path.join(outdir, f"{day.isoformat()}.json")
+        if not os.path.exists(path):
+            body, _ = get("documents.json", {"date": day.isoformat(), "type": 2})
+            data = json.loads(body)
+            status = str((data.get("metadata") or {}).get("status", data.get("statusCode", "")))
+            if status != "200":
+                sys.exit(f"{day}: API の応答が 200 ではありません（{status}）。止めます")
+            docs = [{k: r.get(k) for k in INDEX_FIELDS} for r in data.get("results") or []
+                    if r.get("secCode") and r.get("docTypeCode") in DOC_TYPES]
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(docs, f, ensure_ascii=False)
+            os.replace(tmp, path)
+            print(day, len(docs), flush=True)
+        day += dt.timedelta(days=1)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "list":
+    if len(sys.argv) == 5 and sys.argv[1] == "index":
+        build_index(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 5 and sys.argv[1] == "list":
         list_docs(sys.argv[2], sys.argv[3], sys.argv[4])
     elif len(sys.argv) == 4 and sys.argv[1] == "fetch":
         fetch(sys.argv[2], sys.argv[3])

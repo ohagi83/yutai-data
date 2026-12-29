@@ -1,0 +1,896 @@
+"""フェーズ2：EDINET の有価証券報告書（と、その後の半期報告書）から基本情報を読む。
+
+使い方（作業フォルダは C:\\projects\\yutai-data）:
+  python -I tools/phase2.py docs              # 目次（work/edinet_days）から銘柄ごとの書類を選ぶ → work/phase2_docs.json
+  python -I tools/phase2.py run <件数>         # phase が 2 未満の銘柄を先頭から <件数> 社処理する（1バッチ = 50）
+  python -I tools/phase2.py reparse <code>... # 保存済みの抜き出し（work/phase2_raw）から読み直す（取り直さない）
+
+読み方は2通りで、食い違いを check-list に出す。
+  A: XBRL インスタンス（.xbrl）のタグの値と、テキストブロック内の表を行・列で読む
+  B: 本文 HTML（honbun*.htm）を平文にして、見出しと文の並びから読む
+採用する値は A。A と B が食い違った項目は mismatches に入れる。
+ZIP は保存せず、メモリ上で読んだあと捨てる。再読用に必要な部分だけ work/phase2_raw/<code>.json.gz に残す。
+"""
+import csv
+import datetime as dt
+import gzip
+import html
+import io
+import json
+import os
+import re
+import sys
+import unicodedata
+import zipfile
+from html.parser import HTMLParser
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import edinet  # noqa: E402
+
+DAYS_DIR = "work/edinet_days"
+DOCS = "work/phase2_docs.json"
+RAW_DIR = "work/phase2_raw"
+RESULTS = "work/phase2.jsonl"
+PROGRESS = "work/progress.csv"
+CHECKLIST = "work/check-list.md"
+HOLIDAYS = "holidays.json"
+TODAY = dt.date.today()
+WINDOW_START = TODAY.replace(year=TODAY.year - 5)
+VIEW_URL = "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?{}"
+
+A_TEXTBLOCKS = [
+    "OverviewOfOperationalProceduresForSharesTextBlock",
+    "CompanyHistoryTextBlock",
+    "DividendPolicyTextBlock",
+    "NotesRegardingDividendTextBlock",
+    "ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock",
+    "NotesSignificantEventsAfterReportingPeriodConsolidatedFinancialStatementsTextBlock",
+    "NotesSignificantEventsAfterReportingPeriodFinancialStatementsTextBlock",
+    "NotesSignificantEventsAfterReportingPeriodSemiAnnualConsolidatedFinancialStatementsTextBlock",
+    "NotesSignificantEventsAfterReportingPeriodSemiAnnualFinancialStatementsTextBlock",
+]
+A_FACTS = ["DividendPerShareDividendsOfSurplus", "DateOfResolutionDividendsOfSurplus",
+           "NumberOfShareholdersIndividualsAndOthers", "NumberOfShareholdersTotal"]
+
+
+# ---------- 共通 ----------
+
+def norm(s):
+    s = unicodedata.normalize("NFKC", s or "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+DATE_RE = re.compile(r"(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日")
+
+
+def dates_in(s):
+    out = []
+    for y, m, d in DATE_RE.findall(norm(s)):
+        try:
+            out.append(dt.date(int(y), int(m), int(d)))
+        except ValueError:
+            pass
+    return out
+
+
+def to_num(s):
+    s = norm(s).replace(",", "").replace("△", "-").replace("▲", "-")
+    m = re.search(r"-?\d+(?:\.\d+)?", s)
+    return float(m.group()) if m else None
+
+
+class Rows(HTMLParser):
+    """HTML の表を行×セル（文字列）にする。"""
+
+    def __init__(self):
+        super().__init__()
+        self.rows, self.row, self.cell, self.in_cell, self.depth = [], None, [], False, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self.depth += 1
+            if self.depth > 1 and self.in_cell:
+                self.cell.append(" ")
+        elif self.depth > 1:  # 入れ子の表は外側のセルの文字として読む
+            if tag in ("td", "th", "tr", "br") and self.in_cell:
+                self.cell.append(" | " if tag in ("td", "th") else " ")
+        elif tag == "tr":
+            self.row = []
+        elif tag in ("td", "th"):
+            self.in_cell, self.cell = True, []
+        elif tag == "br" and self.in_cell:
+            self.cell.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag == "table":
+            self.depth = max(0, self.depth - 1)
+        elif self.depth > 1:
+            return
+        elif tag in ("td", "th") and self.row is not None:
+            self.row.append(norm("".join(self.cell)))
+            self.in_cell = False
+        elif tag == "tr" and self.row is not None:
+            if any(self.row):
+                self.rows.append(self.row)
+            self.row = None
+
+    def handle_data(self, data):
+        if self.in_cell:
+            self.cell.append(data)
+
+
+def table_rows(h):
+    p = Rows()
+    p.feed(h or "")
+    return p.rows
+
+
+def html_text(h):
+    t = re.sub(r"(?is)<(script|style).*?</\1>", "", h or "")
+    t = re.sub(r"(?i)</(p|tr|div|h\d|li)>|<br\s*/?>", "\n", t)
+    t = re.sub(r"(?i)</t[dh]>", " | ", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = unicodedata.normalize("NFKC", html.unescape(t))
+    t = re.sub(r"[ \t]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n", t)
+
+
+def load_holidays():
+    try:
+        data = json.load(open(HOLIDAYS, encoding="utf-8"))
+    except FileNotFoundError:
+        return set()
+    items = data.get("holidays", data) if isinstance(data, dict) else data
+    out = set()
+    for h in items:
+        d = h.get("date") if isinstance(h, dict) else h
+        if isinstance(d, str):
+            out.add(d)
+    return out
+
+
+HOLIDAY_SET = None
+
+
+def is_business_day(d):
+    global HOLIDAY_SET
+    if HOLIDAY_SET is None:
+        HOLIDAY_SET = load_holidays()
+    if d.weekday() >= 5 or d.isoformat() in HOLIDAY_SET:
+        return False
+    if (d.month, d.day) in ((12, 31), (1, 1), (1, 2), (1, 3)):
+        return False
+    return True
+
+
+def ex_date(record_date):
+    """CLAUDE.md のルール：基準日が休みなら前の営業日を基準日とみなし、そこから
+    2019-07-16 以降は1営業日前、それより前は2営業日前。"""
+    d = record_date
+    while not is_business_day(d):
+        d -= dt.timedelta(days=1)
+    n = 1 if record_date >= dt.date(2019, 7, 16) else 2
+    while n:
+        d -= dt.timedelta(days=1)
+        if is_business_day(d):
+            n -= 1
+    return d
+
+
+NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
+BENEFIT_WORDS = re.compile(r"優待|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+
+
+def classify_benefit(text):
+    t = norm(text)
+    if not t:
+        return "判断できない", "特典の欄が読めない"
+    first = t.split("|")[0].strip()
+    if NEG_RE.match(t) or NEG_RE.match(first):
+        return "なし", ""
+    if re.search(r"廃止", t):
+        return "判断できない", "廃止の記載がある"
+    if BENEFIT_WORDS.search(t):
+        return "あり", ""
+    return "判断できない", "特典の欄の書き方から判断できない"
+
+
+def record_dates(text):
+    t = norm(text)
+    out = []
+    for m, d in re.findall(r"(\d{1,2})月\s*(\d{1,2})日", t):
+        out.append((int(m), int(d)))
+    if not out and re.search(r"末日", t):
+        for m in re.findall(r"(\d{1,2})月末日", t):
+            out.append((int(m), 31))
+    return sorted(set(out))
+
+
+def months_and_day(pairs):
+    months = sorted({m for m, _ in pairs})
+    last = {m: (dt.date(2024 if m != 2 else 2023, m % 12 + 1, 1) - dt.timedelta(days=1)).day if m != 12 else 31 for m in months}
+    days = {d for m, d in pairs if d != last[m]}
+    if not days:
+        return months, None
+    if len(days) == 1:
+        return months, days.pop()
+    return months, "複数"
+
+
+SPLIT_TEXT_RE = [
+    re.compile(r"(\d+)株につき[、,]?\s*(\d+)株"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
+    re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
+    re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
+]
+D = r"(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)(?:\s*\([^)]*\))?"
+
+
+def split_events_from_text(t):
+    """文から分割・併合（効力発生日・比率・基準日）を拾う。分割・併合の語の前後の範囲から探す。"""
+    t = norm(t)
+    out = []
+    for m in re.finditer(r"株式(?:の)?分割|株式(?:の)?併合", t):
+        lo = max(t.rfind("。", 0, m.start()) + 1, m.start() - 200, 0)
+        ctx = t[lo:m.end() + 1500]
+        ratio = None
+        for rx in SPLIT_TEXT_RE:
+            r = rx.search(ctx)
+            if r:
+                a, b = int(r.group(1).replace(",", "")), int(r.group(2).replace(",", ""))
+                if a and b and a != b:
+                    ratio = round(b / a, 6)
+                    break
+        if ratio is None:
+            continue
+        eff = None
+        e = re.search(r"効力発生日\s*[:：]?\s*" + D, ctx) or re.search(D + r"\s*を効力発生日", ctx)
+        if not e:
+            for c in re.finditer(D + r"\s*付(?:け)?(?:で|にて|をもって)", ctx):
+                if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)", ctx[c.end():c.end() + 20]):
+                    e = c
+                    break
+        if e:
+            eff = dates_in(e.group(1))[0]
+        rec = None
+        r2 = re.search(D + r"\s*(?:\(?最終\)?)?を基準日", ctx) or re.search(r"基準日\s*[:：]?\s*" + D, ctx)
+        if r2:
+            rec = dates_in(r2.group(1))[0]
+        if eff is None and rec is None:
+            continue
+        out.append({"effectiveDate": eff.isoformat() if eff else None,
+                    "recordDate": rec.isoformat() if rec else None, "ratio": ratio})
+    return out
+
+
+ROW_RE = re.compile(D + r"\s*\(注\)\s*([\d,、・]*)")
+NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
+
+
+def split_events_from_rows(sec):
+    """推移の表の文：行の「(注)n」と注記 n の文を結び、注記に分割・併合と比率があれば行の日付を効力発生日にする。"""
+    rows = list(ROW_RE.finditer(sec))
+    if not rows:
+        return []
+    tail = sec[rows[-1].end():]
+    k = tail.find("(注)")
+    notes_text = tail[k:] if k >= 0 else tail
+    refs = sorted({int(n) for r in rows for n in re.findall(r"\d+", r.group(2) or "0")})
+    notes = {}
+    starts = []
+    for n in refs:
+        mm = re.search(r"(?:\(注\)\s*|\s|^)%d\s*[.．)）]\s*" % n, notes_text) or \
+            re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック)" % n, notes_text)
+        if mm:
+            starts.append((mm.start(), mm.end(), n))
+    starts.sort()
+    for i, (s, e, n) in enumerate(starts):
+        notes[n] = notes_text[e:starts[i + 1][0] if i + 1 < len(starts) else len(notes_text)]
+    if len(refs) == 1 and refs[0] not in notes:
+        notes[refs[0]] = notes_text
+    out = []
+    for r in rows:
+        day = dates_in(r.group(1))[0]
+        for n in re.findall(r"\d+", r.group(2) or "0"):
+            note = notes.get(int(n), "")
+            if not re.search(r"分割|併合", note):
+                continue
+            for rx in SPLIT_TEXT_RE:
+                mm = rx.search(note)
+                if mm:
+                    a, b = int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))
+                    if a and b and a != b:
+                        out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)})
+                    break
+    return out
+
+
+ERA = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+YM_RE = re.compile(r"(?:(\d{4})|(明治|大正|昭和|平成|令和)\s*(\d{1,2}|元))\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?")
+EXCHANGE_RE = re.compile(r"証券取引所|取引所|東証|名証|札証|福証|JASDAQ|ジャスダック|マザーズ|グロース|スタンダード|プライム|市場第|店頭")
+
+
+def parse_ym(s):
+    m = YM_RE.search(norm(s))
+    if not m:
+        return None
+    if m.group(1):
+        y = int(m.group(1))
+    else:
+        y = ERA[m.group(2)] + (1 if m.group(3) == "元" else int(m.group(3)))
+    mo, d = int(m.group(4)), m.group(5)
+    try:
+        return (dt.date(y, mo, int(d)) if d else dt.date(y, mo, 1)), bool(d)
+    except ValueError:
+        return None
+
+
+def listing_date(ann):
+    """沿革の表から、最初に株式を上場した年月（日）を取る。上場廃止・子会社の上場は除く。"""
+    best = None
+    for b in ann["blocks"].get("CompanyHistoryTextBlock", []):
+        lines = [" ".join(r) for r in table_rows(b["html"])] or html_text(b["html"]).split("\n")
+        for line in lines:
+            line = norm(line)
+            if "上場" not in line or re.search(r"上場廃止|廃止|上場準備", line) or not EXCHANGE_RE.search(line):
+                continue
+            # 子会社の上場の行は除く（「子会社」が上場より前に出てくる行）
+            if re.search(r"子会社[^。]*上場", line):
+                continue
+            pd = parse_ym(line)
+            if pd and (best is None or pd[0] < best[0]):
+                best = (pd[0], pd[1], line[:120])
+    if not best:
+        return None, None
+    d, has_day, ev = best
+    return (d.isoformat() if has_day else d.strftime("%Y-%m")), ev
+
+
+def drop_before_listing(splits, listing):
+    """上場日より前に効力が発生した分割・併合を除く。上場が年月だけなら、その月より前を除き、同じ月は残して印を付ける。"""
+    if not listing:
+        return splits, []
+    kept, dropped = [], []
+    for s in splits:
+        eff = s.get("effectiveDate") or s.get("recordDate")
+        if len(listing) == 10:
+            before = eff < listing
+            same = False
+        else:
+            before = eff[:7] < listing
+            same = eff[:7] == listing
+        if before:
+            dropped.append(s)
+        else:
+            if same:
+                s["note"] = "上場と同じ月（上場の日が沿革に無く、前か後か決められない）"
+            kept.append(s)
+    return kept, dropped
+
+
+def same_event(e, m):
+    if abs(e["ratio"] - m["ratio"]) > 1e-6:
+        return False
+    if e["effectiveDate"] and e["effectiveDate"] == m["effectiveDate"]:
+        return True
+    if e["recordDate"] and e["recordDate"] == m["recordDate"]:
+        return True
+    eff = e["effectiveDate"] or m["effectiveDate"]
+    rec = e["recordDate"] or m["recordDate"]
+    if eff and rec:
+        d = (dt.date.fromisoformat(eff) - dt.date.fromisoformat(rec)).days
+        return 0 < d <= 14
+    return False
+
+
+def merge_splits(events):
+    """同じ分割の重複をまとめる。効力発生日か基準日が同じ、または基準日の2週間以内に効力発生日がある同じ比率。"""
+    merged = []
+    for e in events:
+        for m in merged:
+            if same_event(e, m):
+                m["effectiveDate"] = m["effectiveDate"] or e["effectiveDate"]
+                m["recordDate"] = m["recordDate"] or e["recordDate"]
+                break
+        else:
+            merged.append(dict(e))
+    return merged
+
+
+def in_window(e):
+    d = e.get("effectiveDate") or e.get("recordDate")
+    return d is not None and d >= WINDOW_START.isoformat()
+
+
+def finish_splits(events):
+    out = []
+    for e in merge_splits(events):
+        if not in_window(e):
+            continue
+        rec = e["recordDate"]
+        e["exDate"] = ex_date(dt.date.fromisoformat(rec)).isoformat() if rec else None
+        out.append(e)
+    return sorted(out, key=lambda e: e["effectiveDate"] or e["recordDate"])
+
+
+# ---------- 書類選び ----------
+
+def select_docs():
+    docs = []
+    for f in sorted(os.listdir(DAYS_DIR)):
+        if f.endswith(".json"):
+            docs += json.load(open(os.path.join(DAYS_DIR, f), encoding="utf-8"))
+    by = {}
+    for d in docs:
+        if str(d.get("withdrawalStatus") or "0") != "0":
+            continue
+        by.setdefault(d["secCode"][:4], []).append(d)
+    out = {}
+    for code, ds in by.items():
+        annual = sorted([d for d in ds if d["docTypeCode"] == "120" and d.get("xbrlFlag") == "1"],
+                        key=lambda d: d["submitDateTime"])
+        if not annual:
+            continue
+        a = annual[-1]
+        halves = sorted([d for d in ds if d["docTypeCode"] == "160" and d.get("xbrlFlag") == "1"
+                         and (d.get("periodStart") or "") > (a.get("periodEnd") or "")],
+                        key=lambda d: d["submitDateTime"])
+        corrections = [d["docID"] for d in ds if d["docTypeCode"] == "130" and d.get("parentDocID") == a["docID"]]
+        out[code] = {"annual": a, "half": halves[-1] if halves else None, "corrections": corrections}
+    json.dump(out, open(DOCS, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    print("書類を選んだ銘柄", len(out))
+
+
+# ---------- 取得と抜き出し ----------
+
+def fetch_parts(doc_id):
+    body, ctype = edinet.get(f"documents/{doc_id}", {"type": 1})
+    if not body.startswith(b"PK"):
+        raise RuntimeError(f"ZIP ではない応答（{ctype}）")
+    return parse_zip(body)
+
+
+def parse_zip(body):
+    z = zipfile.ZipFile(io.BytesIO(body))
+    names = z.namelist()
+    xbrl_name = next((n for n in names if n.startswith("XBRL/PublicDoc/") and n.endswith(".xbrl")), None)
+    htm_names = sorted(n for n in names if n.startswith("XBRL/PublicDoc/") and "honbun" in n and n.endswith(".htm"))
+    xbrl = z.read(xbrl_name).decode("utf-8") if xbrl_name else ""
+    htm = "\n".join(z.read(n).decode("utf-8") for n in htm_names)
+    del body, z
+    blocks = {}
+    for tag in A_TEXTBLOCKS:
+        for m in re.finditer(r'<jpcrp_cor:%s contextRef="([^"]+)"[^>]*>(.*?)</jpcrp_cor:%s>' % (tag, tag), xbrl, re.S):
+            blocks.setdefault(tag, []).append({"context": m.group(1), "html": html.unescape(m.group(2))})
+    facts = {}  # テキストブロック以外の短い値は全部残す（あとで別の項目を読むときに取り直さないため）
+    for m in re.finditer(r'<jpcrp_cor:(\w+) contextRef="([^"]+)"[^>]*>([^<]{0,300})</jpcrp_cor:\1>', xbrl):
+        if not m.group(1).endswith("TextBlock"):
+            facts.setdefault(m.group(1), []).append({"context": m.group(2), "value": m.group(3).strip()})
+    inline = {}
+    for tag in ("NumberOfShareholdersIndividualsAndOthers",):
+        for m in re.finditer(r'<ix:nonFraction[^>]*name="jpcrp_cor:%s"[^>]*contextRef="([^"]+)"[^>]*>(.*?)</ix:nonFraction>' % tag, htm, re.S):
+            inline.setdefault(tag, []).append({"context": m.group(1), "value": re.sub(r"<[^>]+>", "", m.group(2))})
+        for m in re.finditer(r'<ix:nonFraction[^>]*contextRef="([^"]+)"[^>]*name="jpcrp_cor:%s"[^>]*>(.*?)</ix:nonFraction>' % tag, htm, re.S):
+            inline.setdefault(tag, []).append({"context": m.group(1), "value": re.sub(r"<[^>]+>", "", m.group(2))})
+    return {"v": 2, "blocks": blocks, "facts": facts, "inline": inline, "text": html_text(htm)}
+
+
+# ---------- 読み方 A（XBRL） ----------
+
+def read_a(code, meta, ann, half):
+    res, notes = {}, []
+    ops = (ann["blocks"].get("OverviewOfOperationalProceduresForSharesTextBlock") or [{}])[0].get("html", "")
+    rows = table_rows(ops)
+
+    def row_value(label):
+        for r in rows:
+            if r and label in r[0]:
+                vals = [c for c in r[1:] if c]
+                return " ".join(vals)
+        return None
+
+    rd = row_value("剰余金の配当の基準日")
+    res["recordDatesText"] = rd
+    pairs = record_dates(rd or "")
+    res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
+    benefit = row_value("株主に対する特典")
+    res["benefitText"] = benefit
+    res["benefit"], why = classify_benefit(benefit or "")
+    if why:
+        notes.append(why)
+    koukoku = row_value("公告掲載方法") or ""
+    urls = re.findall(r"https?://[^\s|）)」、。]+", norm(koukoku))
+    res["website"] = urls[0] if urls else None
+
+    # 当事業年度の配当（配当の状況の表のタグ）
+    amounts = {}
+    for f in ann["facts"].get("DividendPerShareDividendsOfSurplus", []):
+        if f["context"].startswith("FilingDateInstant"):
+            amounts[f["context"]] = to_num(f["value"])
+    res["dividendRows"] = [amounts[k] for k in sorted(amounts)]
+    res["rowsSum"] = round(sum(v for v in amounts.values() if v is not None), 2) if amounts else None
+    # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
+    def current(tag):
+        fs = [f for f in ann["facts"].get(tag, []) if f["context"].startswith("CurrentYearDuration")]
+        fs.sort(key=lambda f: 0 if f["context"].endswith("NonConsolidatedMember") else 1)
+        return to_num(fs[0]["value"]) if fs and to_num(fs[0]["value"]) is not None else None
+    res["annualPerShare"] = current("DividendPaidPerShareSummaryOfBusinessResults")
+    res["interimPerShare"] = current("InterimDividendPaidPerShareSummaryOfBusinessResults")
+    res["listingDate"], res["listingText"] = listing_date(ann)
+
+    # 支払月（注記「配当に関する事項」の表：基準日・効力発生日）
+    fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
+    fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
+    pay = {}
+    blocks = ann["blocks"].get("NotesRegardingDividendTextBlock", [])
+    cur = [b for b in blocks if b["context"].startswith("CurrentYear")] or blocks
+    for b in cur[:1]:
+        for r in table_rows(b["html"]):
+            ds = dates_in(" ".join(r))
+            if len(ds) >= 2:
+                rec, eff = ds[-2], ds[-1]
+                if fy_start <= rec <= fy_end and eff >= rec:
+                    pay[rec.month] = eff.month
+    res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
+    res["paymentMonths"] = sorted(set(pay.values()))
+
+    # 分割・併合：推移の表の数（残高 ÷ 変動前）と、後発事象の文
+    events = []
+    for doc in (ann, half):
+        if not doc:
+            continue
+        for b in doc["blocks"].get("ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock", []):
+            for r in table_rows(b["html"]):
+                ds = dates_in(r[0]) if r else []
+                if not ds or len(r) < 3:
+                    continue
+                inc, bal = to_num(r[1]), to_num(r[2])
+                if inc is None or bal is None or bal - inc <= 0:
+                    continue
+                ratio = bal / (bal - inc)
+                if ratio >= 1.5 and abs(ratio - round(ratio)) < 0.01:
+                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": float(round(ratio))})
+                elif 0 < ratio < 0.75 and abs(1 / ratio - round(1 / ratio)) < 0.01:
+                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": round(1 / round(1 / ratio), 6)})
+        for tag in A_TEXTBLOCKS[5:]:
+            for b in doc["blocks"].get(tag, []):
+                events += split_events_from_text(html_text(b["html"]))
+    # 推移の表の行に基準日は無いので、後発事象・注記の文で見つかった基準日を足す
+    for b in ann["blocks"].get("ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock", []) + \
+            ((half or {}).get("blocks", {}).get("ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock", [])):
+        events += [e for e in split_events_from_text(html_text(b["html"])) if e["recordDate"]]
+    res["splits"] = finish_splits(events)
+
+    ind = [f for f in ann["facts"].get("NumberOfShareholdersIndividualsAndOthers", []) if f["context"].startswith("CurrentYearInstant")]
+    res["individuals"] = int(to_num(ind[0]["value"])) if ind else None
+    return res, notes
+
+
+# ---------- 読み方 B（本文の平文） ----------
+
+def section(t, start_pat, end_pat, maxlen=20000):
+    m = re.search(start_pat, t)
+    if not m:
+        return ""
+    rest = t[m.end():m.end() + maxlen]
+    e = re.search(end_pat, rest)
+    return rest[:e.start()] if e else rest
+
+
+def read_b(code, meta, ann, half):
+    t = ann["text"]
+    res = {}
+    ops = section(t, r"株式事務の概要\s*】", r"第\s*7\s*【|提出会社の参考情報")
+    flat = norm(ops.replace("\n", " "))
+    m = re.search(r"剰余金の配当の基準日\s*\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
+    rd = m.group(1) if m else None
+    pairs = record_dates(rd or "")
+    res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
+    m = re.search(r"株主に対する特典\s*(?:\(注\)\s*\d*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:\(注\)|（注）|$)", flat)
+    benefit = m.group(1).strip(" |") if m else ""
+    res["benefit"], _ = classify_benefit(benefit)
+
+    pol = norm(section(t, r"配当政策\s*】", r"【", 8000).replace("\n", " "))
+    amts = []
+    k = pol.find("決議年月日")
+    for mm in re.finditer(r"(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)[^|\d]{0,20}\|(?:\s*[^|\d]+\|){0,2}\s*([\d,]+)\s*(?:千円|百万円|円)?\s*\|\s*([\d,]+(?:\.\d+)?)\s*円?\s*\|", pol[k:] if k >= 0 else ""):
+        amts.append(to_num(mm.group(3)))
+    res["annualPerShare"] = round(sum(amts), 2) if amts else None
+
+    fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
+    fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
+    pay = {}
+    for mm in re.finditer(r"配当に関する事項", t):
+        chunk = norm(t[mm.end():mm.end() + 4000].replace("\n", " "))
+        # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
+        for r in re.finditer(r"\|\s*[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
+            rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+            if fy_start <= rec <= fy_end and eff > rec:
+                pay.setdefault(rec.month, eff.month)
+    res["paymentMonths"] = sorted(set(pay.values()))
+
+    events = []
+    for doc in (ann, half):
+        if not doc:
+            continue
+        tt = doc["text"]
+        sec = norm(section(tt, r"発行済株式総数、資本金等の推移\s*】", r"【", 8000).replace("\n", " "))
+        events += split_events_from_text(sec)
+        events += split_events_from_rows(sec)
+        for mm in re.finditer(r"重要な後発事象", tt):
+            events += split_events_from_text(tt[mm.end():mm.end() + 3000])
+    res["splits"] = finish_splits(events)
+
+    ind = ann["inline"].get("NumberOfShareholdersIndividualsAndOthers", [])
+    ind = [f for f in ind if f["context"].startswith("CurrentYearInstant")]
+    res["individuals"] = int(to_num(ind[0]["value"])) if ind and to_num(ind[0]["value"]) is not None else None
+    return res
+
+
+# ---------- まとめ ----------
+
+COMPARE = [("recordMonths", "剰余金の配当の基準日（月）", "株式事務の概要"),
+           ("recordDay", "剰余金の配当の基準日（日）", "株式事務の概要"),
+           ("benefit", "優待の有無", "株式事務の概要「株主に対する特典」"),
+           ("paymentMonths", "支払月（効力発生日）", "連結（または個別）財務諸表の注記「配当に関する事項」"),
+           ("splits", "直近5年の分割・併合", "発行済株式総数、資本金等の推移・重要な後発事象（半期報告書を含む）"),
+           ("individuals", "個人株主の数", "所有者別状況「個人その他」の株主数")]
+
+
+def split_key(s):
+    return [(e["effectiveDate"], e["ratio"]) for e in s]
+
+
+def compare(a, b):
+    out = []
+    for key, label, place in COMPARE:
+        va, vb = a.get(key), b.get(key)
+        if key == "splits":
+            same = split_key(va) == split_key(vb)
+        else:
+            same = va == vb
+        if not same:
+            out.append({"field": key, "label": label, "place": place, "a": va, "b": vb})
+    return out
+
+
+def process(code, meta, raw=None):
+    if raw is None:
+        ann = fetch_parts(meta["annual"]["docID"])
+        half = fetch_parts(meta["half"]["docID"]) if meta.get("half") else None
+        raw = {"annual": ann, "half": half}
+        os.makedirs(RAW_DIR, exist_ok=True)
+        with gzip.open(os.path.join(RAW_DIR, f"{code}.json.gz"), "wt", encoding="utf-8") as f:
+            json.dump(raw, f, ensure_ascii=False)
+    ann, half = raw["annual"], raw["half"]
+    a, notes = read_a(code, meta, ann, half)
+    b = read_b(code, meta, ann, half)
+    for k in ("splits",):
+        a[k], dropped_a = drop_before_listing(a[k], a["listingDate"])
+        b[k], _ = drop_before_listing(b[k], a["listingDate"])
+    mism = compare(a, b)
+    if a["annualPerShare"] != a["rowsSum"]:
+        mism.append({"field": "annualPerShare", "label": "配当の年額",
+                     "place": "A：主要な経営指標等の推移「1株当たり配当額」／B：配当政策「当事業年度に係る剰余金の配当」の合計",
+                     "a": a["annualPerShare"], "b": a["rowsSum"]})
+    if dropped_a:
+        notes.append("上場前の分割・併合を除いた：" + ",".join(f"{s['effectiveDate'] or s['recordDate']}×{s['ratio']:g}" for s in dropped_a))
+    if a["splits"] and not a["listingDate"]:
+        notes.append("沿革から上場日を取れない")
+    for s in a["splits"]:
+        if not s["recordDate"]:
+            notes.append(f"分割・併合（{s['effectiveDate']}）の基準日が書類に無く、権利落ち日を出せない")
+    if not a["paymentMonths"]:
+        notes.append("支払月を効力発生日から出せない")
+    if meta.get("corrections"):
+        notes.append("訂正報告書あり：" + ",".join(meta["corrections"]))
+    fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
+    if not meta.get("half") and (TODAY - fy_end).days > 280:
+        notes.append("有報の後の半期報告書が目次に無い")
+    rec = {
+        "code": code,
+        "annualDocID": meta["annual"]["docID"],
+        "fiscalYear": [meta["annual"]["periodStart"], meta["annual"]["periodEnd"]],
+        "annualSubmitted": meta["annual"]["submitDateTime"][:10],
+        "halfDocID": meta["half"]["docID"] if meta.get("half") else None,
+        "halfSubmitted": meta["half"]["submitDateTime"][:10] if meta.get("half") else None,
+        "recordMonths": a["recordMonths"], "recordDay": a["recordDay"],
+        "benefit": a["benefit"],
+        "listingDate": a["listingDate"],
+        "dividend": {"annualPerShare": a["annualPerShare"], "interimPerShare": a["interimPerShare"],
+                     "rowsSum": a["rowsSum"], "rows": a["dividendRows"],
+                     "paymentMonths": a["paymentMonths"], "paymentByRecordMonth": a["paymentByRecordMonth"]},
+        "splits": a["splits"],
+        "individuals": a["individuals"],
+        "website": a["website"],
+        "mismatches": mism,
+        "notes": notes,
+    }
+    return rec
+
+
+def load_progress():
+    with open(PROGRESS, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def save_progress(rows):
+    tmp = PROGRESS + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, PROGRESS)
+
+
+def load_results():
+    out = {}
+    if os.path.exists(RESULTS):
+        for line in open(RESULTS, encoding="utf-8"):
+            if line.strip():
+                r = json.loads(line)
+                out[r["code"]] = r
+    return out
+
+
+def save_results(res):
+    tmp = RESULTS + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        for code in sorted(res):
+            f.write(json.dumps(res[code], ensure_ascii=False, sort_keys=False) + "\n")
+    os.replace(tmp, RESULTS)
+
+
+def fmt(v):
+    if isinstance(v, list) and v and isinstance(v[0], dict):
+        return "; ".join(f"{e['effectiveDate']} ×{e['ratio']:g}" for e in v)
+    return json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v
+
+
+def write_checklist(batch_name, recs):
+    lines = [f"\n## {batch_name}（{TODAY.isoformat()}）\n",
+             "読み方A（XBRL のタグと表）と読み方B（本文の平文）の食い違いだけを載せる。採用は A。\n",
+             "| 銘柄 | 項目 | 値A | 値B | 根拠URL | ページ内の場所 |", "| --- | --- | --- | --- | --- | --- |"]
+    n = 0
+    for r in recs:
+        for m in r["mismatches"]:
+            n += 1
+            lines.append(f"| {r['code']} | {m['label']} | {fmt(m['a'])} | {fmt(m['b'])} | {VIEW_URL.format(r['annualDocID'])} | {m['place']} |")
+    if n == 0:
+        lines.append("| （食い違いなし） | | | | | |")
+    with open(CHECKLIST, "a", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return n
+
+
+def run(count):
+    docs = json.load(open(DOCS, encoding="utf-8"))
+    prog = load_progress()
+    results = load_results()
+    todo = [r for r in prog if int(r["phase"] or 0) < 2][:count]
+    done = []
+    batch_no = sum(1 for r in prog if int(r["phase"] or 0) >= 2) // 50 + 1
+    for row in todo:
+        code = row["code"]
+        meta = docs.get(code)
+        row["updatedAt"] = TODAY.isoformat()
+        if not meta:
+            row["phase"], row["result"] = 2, "書類なし"
+            row["memo"] = join_memo(row["memo"], "直近1年の目次に有価証券報告書（XBRL）が無い")
+            save_progress(prog)
+            continue
+        try:
+            rec = process(code, meta)
+        except SystemExit as e:  # HTTP エラー（403・429 など）は止める
+            save_progress(prog)
+            save_results(results)
+            print(f"{code}: 止めました：{e}")
+            break
+        except Exception as e:  # 読めない書類は記録して次へ
+            row["phase"], row["result"] = 2, "読めない"
+            row["memo"] = join_memo(row["memo"], f"読み取りエラー：{type(e).__name__}: {e}"[:200])
+            save_progress(prog)
+            continue
+        results[code] = rec
+        done.append(rec)
+        row["phase"], row["result"] = 2, rec["benefit"]
+        extra = []
+        if rec["mismatches"]:
+            extra.append("A/B 食い違い：" + ",".join(m["field"] for m in rec["mismatches"]))
+        extra += rec["notes"]
+        row["memo"] = join_memo(base_memo(row["memo"]), "；".join(extra))
+        save_results(results)
+        save_progress(prog)
+        print(code, rec["benefit"], rec["dividend"]["annualPerShare"], rec["dividend"]["paymentMonths"],
+              len(rec["mismatches"]), flush=True)
+    if done:
+        n = write_checklist(f"フェーズ2 バッチ{batch_no}（{done[0]['code']}〜{done[-1]['code']}、{len(done)}社）", done)
+        print("食い違い", n)
+
+
+def base_memo(memo):
+    keep = "既存の確認済みデータ（stocks.json を上書きしない）"
+    return keep if keep in (memo or "") else ""
+
+
+def join_memo(a, b):
+    return "；".join(x for x in (a, b) if x)
+
+
+def reparse(codes):
+    docs = json.load(open(DOCS, encoding="utf-8"))
+    results = load_results()
+    for code in codes:
+        with gzip.open(os.path.join(RAW_DIR, f"{code}.json.gz"), "rt", encoding="utf-8") as f:
+            raw = json.load(f)
+        rec = process(code, docs[code], raw)
+        results[code] = rec
+        print(json.dumps(rec, ensure_ascii=False)[:1500])
+    save_results(results)
+
+
+def refetch_annual():
+    """フェーズ2が済んだ銘柄の有報だけを取り直して、保存済みの抜き出しを入れ替える（半期報告書はそのまま）。"""
+    docs = json.load(open(DOCS, encoding="utf-8"))
+    prog = load_progress()
+    for row in prog:
+        code = row["code"]
+        path = os.path.join(RAW_DIR, f"{code}.json.gz")
+        if int(row["phase"] or 0) < 2 or not os.path.exists(path):
+            continue
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            raw = json.load(f)
+        if "CompanyHistoryTextBlock" in raw["annual"]["blocks"] or raw["annual"].get("v") == 2:
+            continue
+        raw["annual"] = fetch_parts(docs[code]["annual"]["docID"])
+        raw["annual"]["v"] = 2
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            json.dump(raw, f, ensure_ascii=False)
+        print("取り直し", code, flush=True)
+
+
+def reparse_all():
+    """フェーズ2が済んだ全銘柄を保存済みの抜き出しから読み直し、phase2.jsonl と progress のメモを作り直す。"""
+    docs = json.load(open(DOCS, encoding="utf-8"))
+    prog = load_progress()
+    results = load_results()
+    done = [r for r in prog if int(r["phase"] or 0) >= 2]
+    recs = []
+    for row in done:
+        code = row["code"]
+        path = os.path.join(RAW_DIR, f"{code}.json.gz")
+        if code not in results or not os.path.exists(path):
+            continue
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            raw = json.load(f)
+        rec = process(code, docs[code], raw)
+        results[code] = rec
+        recs.append((row, rec))
+        extra = (["A/B 食い違い：" + ",".join(m["field"] for m in rec["mismatches"])] if rec["mismatches"] else []) + rec["notes"]
+        row["result"] = rec["benefit"]
+        row["memo"] = join_memo(base_memo(row["memo"]), "；".join(extra))
+    save_results(results)
+    save_progress(prog)
+    # check-list は人がまとめ直すことがあるので書き換えない。食い違いは画面に出す
+    total = 0
+    for row, rec in recs:
+        for m in rec["mismatches"]:
+            total += 1
+            print("食い違い", row["code"], m["label"], fmt(m["a"]), fmt(m["b"]))
+    print("読み直し", len(recs), "食い違い", total)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    if len(sys.argv) == 2 and sys.argv[1] == "docs":
+        select_docs()
+    elif len(sys.argv) == 3 and sys.argv[1] == "run":
+        run(int(sys.argv[2]))
+    elif len(sys.argv) == 2 and sys.argv[1] == "refetch-annual":
+        refetch_annual()
+    elif len(sys.argv) == 2 and sys.argv[1] == "reparse-all":
+        reparse_all()
+    elif len(sys.argv) >= 3 and sys.argv[1] == "reparse":
+        reparse(sys.argv[2:])
+    else:
+        sys.exit(__doc__)

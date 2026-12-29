@@ -1,3 +1,5 @@
 work/*
 !work/progress.csv
+!work/phase2.jsonl
 sources/
+__pycache__/
