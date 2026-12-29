@@ -614,10 +614,10 @@ def read_a(code, meta, ann, half):
         for b in ann["blocks"].get("DividendPolicyTextBlock", [])[:1]:
             for i, r in enumerate(table_rows(b["html"])):
                 hit = [j for j, c in enumerate(r) if "1株当たり" in c]
-                if hit:
-                    col = hit[0]
+                if hit:  # 右から数えた列の位置（決議の欄が2つに分かれた行があるため）
+                    col = len(r) - 1 - hit[0]
                 elif col is not None and r and dates_in(r[0]) and len(r) > col:
-                    v = to_num(r[col])
+                    v = to_num(r[len(r) - 1 - col])
                     if v is not None:
                         amounts[f"row{i:03d}"] = v
     res["dividendRows"] = [amounts[k] for k in sorted(amounts)]
