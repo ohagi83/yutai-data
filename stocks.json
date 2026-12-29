@@ -9,6 +9,7 @@
       "dividend": { "annualPerShare": 146, "paymentMonths": [6, 12], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [],
       "sourceUrl": "https://www.kajima.co.jp/ir/dividend/",
       "lastChecked": "2026-12-16",
       "verified": true
@@ -72,6 +73,7 @@
         }
       ],
       "holdingRule": { "type": "period", "sameShareholderNumber": true, "summary": "12月末の名簿に300株以上、同一株主番号で2年以上継続保有（保有開始年の年末から起算）" },
+      "splits": [],
       "sourceUrl": "https://www.hulic.co.jp/ir/stock/compliments.html",
       "lastChecked": "2026-12-16",
       "verified": true
