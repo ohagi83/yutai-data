@@ -60,14 +60,22 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-DATE_RE = re.compile(r"(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日")
+ERA_START = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+DATE_RE = re.compile(r"(\d{4}|(?:明治|大正|昭和|平成|令和)\s*(?:\d{1,2}|元))\s*年\s*(\d{1,2})月\s*(\d{1,2})日")
+
+
+def year_of(y):
+    m = re.match(r"(明治|大正|昭和|平成|令和)\s*(\d{1,2}|元)", y)
+    if m:
+        return ERA_START[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+    return int(y)
 
 
 def dates_in(s):
     out = []
     for y, m, d in DATE_RE.findall(norm(s)):
         try:
-            out.append(dt.date(int(y), int(m), int(d)))
+            out.append(dt.date(year_of(y), int(m), int(d)))
         except ValueError:
             pass
     return out
@@ -85,10 +93,13 @@ class Rows(HTMLParser):
     def __init__(self):
         super().__init__()
         self.rows, self.row, self.cell, self.in_cell, self.depth = [], None, [], False, 0
+        self.table_no, self.table_ids = 0, []
 
     def handle_starttag(self, tag, attrs):
         if tag == "table":
             self.depth += 1
+            if self.depth == 1:
+                self.table_no += 1
             if self.depth > 1 and self.in_cell:
                 self.cell.append(" ")
         elif self.depth > 1:  # 入れ子の表は外側のセルの文字として読む
@@ -112,6 +123,7 @@ class Rows(HTMLParser):
         elif tag == "tr" and self.row is not None:
             if any(self.row):
                 self.rows.append(self.row)
+                self.table_ids.append(self.table_no)
             self.row = None
 
     def handle_data(self, data):
@@ -119,10 +131,10 @@ class Rows(HTMLParser):
             self.cell.append(data)
 
 
-def table_rows(h):
+def table_rows(h, with_ids=False):
     p = Rows()
     p.feed(h or "")
-    return p.rows
+    return (p.rows, p.table_ids) if with_ids else p.rows
 
 
 def html_text(h):
@@ -223,16 +235,22 @@ SPLIT_TEXT_RE = [
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
 ]
-D = r"(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)(?:\s*\([^)]*\))?"
+D = r"((?:\d{4}|(?:明治|大正|昭和|平成|令和)\s*(?:\d{1,2}|元))\s*年\s*\d{1,2}月\s*\d{1,2}日)(?:\s*\([^)]*\))?"
 
 
 def split_events_from_text(t):
     """文から分割・併合（効力発生日・比率・基準日）を拾う。分割・併合の語の前後の範囲から探す。"""
     t = norm(t)
     out = []
-    for m in re.finditer(r"株式(?:の)?分割|株式(?:の)?併合", t):
+    for m in re.finditer(r"株\s?式\s?(?:の\s?)?分\s?割|株\s?式\s?(?:の\s?)?併\s?合", t):
         lo = max(t.rfind("。", 0, m.start()) + 1, m.start() - 200, 0)
-        ctx = t[lo:m.end() + 1500]
+        prefix = t[lo:m.start()]
+        # 他社（取引先・保有株式・提携先など）の分割の説明は除く
+        if "当社" not in prefix:
+            subj = re.search(r"([^\s、。|()]{2,30})は[、,]", prefix)
+            if re.search(r"株式会社|\(以下|同社|当該会社", prefix) or (subj and subj.group(1) not in ("当社", "当社グループ")):
+                continue
+        ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])", "", t[lo:m.end() + 1500])
         ratio = None
         for rx in SPLIT_TEXT_RE:
             r = rx.search(ctx)
@@ -244,16 +262,17 @@ def split_events_from_text(t):
         if ratio is None:
             continue
         eff = None
-        e = re.search(r"効力発生日\s*[:：]?\s*" + D, ctx) or re.search(D + r"\s*を効力発生日", ctx)
+        e = re.search(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D, ctx) or re.search(D + r"\s*を効力発生日", ctx)
         if not e:
-            for c in re.finditer(D + r"\s*付(?:け)?(?:で|にて|をもって)", ctx):
+            for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx):
                 if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)", ctx[c.end():c.end() + 20]):
                     e = c
                     break
         if e:
             eff = dates_in(e.group(1))[0]
         rec = None
-        r2 = re.search(D + r"\s*(?:\(?最終\)?)?を基準日", ctx) or re.search(r"基準日\s*[:：]?\s*" + D, ctx)
+        r2 = re.search(D + r"\s*(?:\(?最終\)?)?を基準日", ctx) or re.search(r"(?<!公告日)(?<!\()基準日\s*[:：|]?\s*" + D, ctx) or \
+            re.search(r"\)基準日\s*[:：|]?\s*" + D, ctx) or re.search(D + r"\s*(?:の)?最終の株主名簿", ctx)
         if r2:
             rec = dates_in(r2.group(1))[0]
         if eff is None and rec is None:
@@ -263,7 +282,7 @@ def split_events_from_text(t):
     return out
 
 
-ROW_RE = re.compile(D + r"\s*\(注\)\s*([\d,、・]*)")
+ROW_RE = re.compile(D + r"\s*\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)")
 NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
 
 
@@ -271,11 +290,24 @@ def split_events_from_rows(sec):
     """推移の表の文：行の「(注)n」と注記 n の文を結び、注記に分割・併合と比率があれば行の日付を効力発生日にする。"""
     rows = list(ROW_RE.finditer(sec))
     if not rows:
+        dated = [m for m in re.finditer(D + r"\s*\|", sec)]
+        k = sec.find("(注)")
+        if len(dated) == 1 and k >= 0 and re.search(r"分割|併合", sec[k:]):
+            note = sec[k:]
+            own = [e for e in split_events_from_text(note) if e["effectiveDate"]]
+            if own:  # 注記に日付があればそれを使う（期末の行の日付ではない）
+                return own
+            for rx in SPLIT_TEXT_RE:
+                mm = rx.search(note)
+                if mm:
+                    a, b = int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))
+                    if a and b and a != b:
+                        return [{"effectiveDate": dates_in(dated[0].group(1))[0].isoformat(), "recordDate": None, "ratio": round(b / a, 6)}]
         return []
     tail = sec[rows[-1].end():]
     k = tail.find("(注)")
     notes_text = tail[k:] if k >= 0 else tail
-    refs = sorted({int(n) for r in rows for n in re.findall(r"\d+", r.group(2) or "0")})
+    refs = sorted({int(n) for r in rows for n in re.findall(r"\d+", (r.group(2) or "") + (r.group(3) or "") or "0")})
     notes = {}
     starts = []
     for n in refs:
@@ -291,9 +323,13 @@ def split_events_from_rows(sec):
     out = []
     for r in rows:
         day = dates_in(r.group(1))[0]
-        for n in re.findall(r"\d+", r.group(2) or "0"):
+        for n in re.findall(r"\d+", (r.group(2) or "") + (r.group(3) or "") or "0"):
             note = notes.get(int(n), "")
             if not re.search(r"分割|併合", note):
+                continue
+            own = [e for e in split_events_from_text(note) if e["effectiveDate"]]
+            if own:
+                out += own
                 continue
             for rx in SPLIT_TEXT_RE:
                 mm = rx.search(note)
@@ -462,6 +498,11 @@ def parse_zip(body):
     for tag in A_TEXTBLOCKS:
         for m in re.finditer(r'<jpcrp_cor:%s contextRef="([^"]+)"[^>]*>(.*?)</jpcrp_cor:%s>' % (tag, tag), xbrl, re.S):
             blocks.setdefault(tag, []).append({"context": m.group(1), "html": html.unescape(m.group(2))})
+    # IFRS など jpcrp 以外の配当の注記（例：jpigp_cor の配当金の注記）
+    for m in re.finditer(r'<((?:jp\w+_cor|ifrs-full):\w*Dividend\w*TextBlock) contextRef="([^"]+)"[^>]*>(.*?)</\1>', xbrl, re.S):
+        if not m.group(1).startswith("jpcrp_cor:"):
+            blocks.setdefault("OtherDividendNotesTextBlock", []).append(
+                {"context": m.group(2), "tag": m.group(1), "html": html.unescape(m.group(3))})
     facts = {}  # テキストブロック以外の短い値は全部残す（あとで別の項目を読むときに取り直さないため）
     for m in re.finditer(r'<jpcrp_cor:(\w+) contextRef="([^"]+)"[^>]*>([^<]{0,300})</jpcrp_cor:\1>', xbrl):
         if not m.group(1).endswith("TextBlock"):
@@ -480,7 +521,7 @@ def parse_zip(body):
 def read_a(code, meta, ann, half):
     res, notes = {}, []
     ops = (ann["blocks"].get("OverviewOfOperationalProceduresForSharesTextBlock") or [{}])[0].get("html", "")
-    rows = table_rows(ops)
+    rows, tids = table_rows(ops, with_ids=True)
 
     def row_value(label):
         for r in rows:
@@ -493,7 +534,16 @@ def read_a(code, meta, ann, half):
     res["recordDatesText"] = rd
     pairs = record_dates(rd or "")
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    benefit = row_value("株主に対する特典")
+    benefit = None
+    for i, r in enumerate(rows):
+        if r and "株主に対する特典" in r[0]:
+            parts = [c for c in r[1:] if c]
+            for r2, tid in zip(rows[i + 1:], tids[i + 1:]):  # 特典の欄が複数行になっているとき（同じ表の中だけ）
+                if tid != tids[i] or (r2 and re.match(r"\(注\)|（注）", r2[0])):
+                    break
+                parts += [c for c in r2 if c]
+            benefit = " | ".join(parts)
+            break
     res["benefitText"] = benefit
     res["benefit"], why = classify_benefit(benefit or "")
     if why:
@@ -522,15 +572,23 @@ def read_a(code, meta, ann, half):
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
-    blocks = ann["blocks"].get("NotesRegardingDividendTextBlock", [])
+    blocks = ann["blocks"].get("NotesRegardingDividendTextBlock", []) or ann["blocks"].get("OtherDividendNotesTextBlock", [])
     cur = [b for b in blocks if b["context"].startswith("CurrentYear")] or blocks
-    for b in cur[:1]:
+    for b in (cur[:1] if ann["blocks"].get("NotesRegardingDividendTextBlock") else cur):
+        pending = None  # 縦に並んだ表（「基準日 | 日付」の次の行が「効力発生日 | 日付」）
         for r in table_rows(b["html"]):
             ds = dates_in(" ".join(r))
             if len(ds) >= 2:
                 rec, eff = ds[-2], ds[-1]
                 if fy_start <= rec <= fy_end and eff >= rec:
                     pay[rec.month] = eff.month
+                pending = None
+            elif len(ds) == 1 and r and "基準日" in r[0]:
+                pending = ds[0]
+            elif len(ds) == 1 and r and "効力発生日" in r[0] and pending:
+                if fy_start <= pending <= fy_end and ds[0] >= pending:
+                    pay[pending.month] = ds[0].month
+                pending = None
     res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
     res["paymentMonths"] = sorted(set(pay.values()))
 
@@ -600,10 +658,14 @@ def read_b(code, meta, ann, half):
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
-    for mm in re.finditer(r"配当に関する事項", t):
+    for mm in re.finditer(r"配当に関する事項|配当金の?支払額", t):
         chunk = norm(t[mm.end():mm.end() + 4000].replace("\n", " "))
         # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
-        for r in re.finditer(r"\|\s*[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
+        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
+            rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+            if fy_start <= rec <= fy_end and eff > rec:
+                pay.setdefault(rec.month, eff.month)
+        for r in re.finditer(r"基準日\s*\|\s*" + D + r"\s*\|\s*\d?\s*効力発生日\s*\|\s*" + D, chunk):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
             if fy_start <= rec <= fy_end and eff > rec:
                 pay.setdefault(rec.month, eff.month)
@@ -849,6 +911,19 @@ def refetch_annual():
         print("取り直し", code, flush=True)
 
 
+def refetch_codes(codes):
+    """指定した銘柄の有報だけを取り直す（読み方を足したときに使う）。"""
+    docs = json.load(open(DOCS, encoding="utf-8"))
+    for code in codes:
+        path = os.path.join(RAW_DIR, f"{code}.json.gz")
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            raw = json.load(f)
+        raw["annual"] = fetch_parts(docs[code]["annual"]["docID"])
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            json.dump(raw, f, ensure_ascii=False)
+        print("取り直し", code, flush=True)
+
+
 def reparse_all():
     """フェーズ2が済んだ全銘柄を保存済みの抜き出しから読み直し、phase2.jsonl と progress のメモを作り直す。"""
     docs = json.load(open(DOCS, encoding="utf-8"))
@@ -888,6 +963,8 @@ if __name__ == "__main__":
         run(int(sys.argv[2]))
     elif len(sys.argv) == 2 and sys.argv[1] == "refetch-annual":
         refetch_annual()
+    elif len(sys.argv) >= 3 and sys.argv[1] == "refetch":
+        refetch_codes(sys.argv[2:])
     elif len(sys.argv) == 2 and sys.argv[1] == "reparse-all":
         reparse_all()
     elif len(sys.argv) >= 3 and sys.argv[1] == "reparse":
