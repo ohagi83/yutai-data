@@ -232,6 +232,7 @@ def months_and_day(pairs):
 SPLIT_TEXT_RE = [
     re.compile(r"(\d+)株につき[、,]?\s*(\d+)株"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株とする(?:株式)?(?:分割|併合)"),
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
 ]
@@ -603,6 +604,11 @@ def read_a(code, meta, ann, half):
                 if fy_start <= pending <= fy_end and ds[0] >= pending:
                     pay[pending.month] = ds[0].month
                 pending = None
+        if not pay:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの
+            for r in re.finditer(r"基準日\s*" + D + r"\s*\d?\s*効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
+                rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+                if fy_start <= rec <= fy_end and eff >= rec:
+                    pay[rec.month] = eff.month
     res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
     res["paymentMonths"] = sorted(set(pay.values()))
 
@@ -679,7 +685,7 @@ def read_b(code, meta, ann, half):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
             if fy_start <= rec <= fy_end and eff > rec:
                 pay.setdefault(rec.month, eff.month)
-        for r in re.finditer(r"基準日\s*\|\s*" + D + r"\s*\|\s*\d?\s*効力発生日\s*\|\s*" + D, chunk):
+        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*効力発生日\s*\|?\s*" + D, chunk):
             rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
             if fy_start <= rec <= fy_end and eff > rec:
                 pay.setdefault(rec.month, eff.month)
