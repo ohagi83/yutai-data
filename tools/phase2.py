@@ -604,6 +604,17 @@ def read_a(code, meta, ann, half):
     for f in ann["facts"].get("DividendPerShareDividendsOfSurplus", []):
         if f["context"].startswith("FilingDateInstant"):
             amounts[f["context"]] = to_num(f["value"])
+    if not amounts:  # タグが無いときは、配当政策の表（決議年月日｜総額｜1株当たり配当額）を読む
+        col = None
+        for b in ann["blocks"].get("DividendPolicyTextBlock", [])[:1]:
+            for i, r in enumerate(table_rows(b["html"])):
+                hit = [j for j, c in enumerate(r) if "1株当たり" in c]
+                if hit:
+                    col = hit[0]
+                elif col is not None and r and dates_in(r[0]) and len(r) > col:
+                    v = to_num(r[col])
+                    if v is not None:
+                        amounts[f"row{i:03d}"] = v
     res["dividendRows"] = [amounts[k] for k in sorted(amounts)]
     res["rowsSum"] = round(sum(v for v in amounts.values() if v is not None), 2) if amounts else None
     # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
@@ -673,7 +684,7 @@ def read_a(code, meta, ann, half):
                 else:
                     events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": ratio})
             # 推移の表の注記の文に、日付つきで書かれた分割・併合（表の行に出ないもの）
-            events += split_events_from_text(re.split(r"\(注\)", html_text(b["html"]), 1)[-1]) if "(注)" in norm(html_text(b["html"])) else []
+            events += split_events_from_text(re.split(r"\(注\)", html_text(b["html"]), maxsplit=1)[-1]) if "(注)" in norm(html_text(b["html"])) else []
         for tag in A_TEXTBLOCKS[5:]:
             for b in doc["blocks"].get(tag, []):
                 events += split_events_from_text(html_text(b["html"]))
@@ -745,6 +756,13 @@ def read_b(code, meta, ann, half):
         sec = norm(section(tt, r"発行済株式総数、資本金等の推移\s*】", r"【", 8000).replace("\n", " "))
         events += split_events_from_text(sec)
         events += split_events_from_rows(sec, (ann["text"], (half or {}).get("text")))
+        # 摘要の欄に「株式分割」「株式併合」とだけある行は、増減数と残高から比率を出す
+        for r in re.finditer(D + r"\s*\|\s*([\d,△-]+)\s*\|\s*([\d,]+)\s*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|\s*株式(分割|併合)による(?:増加|減少)", sec):
+            inc, bal = to_num(r.group(2)), to_num(r.group(3))
+            if inc is not None and bal and bal - inc > 0:
+                ratio = bal / (bal - inc)
+                ratio = float(round(ratio)) if ratio >= 1.5 else round(1 / round(1 / ratio), 6)
+                events.append({"effectiveDate": dates_in(r.group(1))[0].isoformat(), "recordDate": None, "ratio": ratio})
         for mm in re.finditer(r"重要な後発事象", tt):
             events += split_events_from_text(tt[mm.end():mm.end() + 3000])
     res["splits"] = finish_splits(events)
