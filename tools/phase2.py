@@ -71,6 +71,11 @@ def year_of(y):
     return int(y)
 
 
+def first_date(s):
+    ds = dates_in(s)
+    return ds[0] if ds else None
+
+
 def dates_in(s):
     out = []
     for y, m, d in DATE_RE.findall(norm(s)):
@@ -733,7 +738,9 @@ def read_a(code, meta, ann, half):
             pending = None  # 縦の表は「基準日」の行のすぐ次の行だけ
         if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
             for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
-                rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+                rec, eff = first_date(r.group(1)), first_date(r.group(2))
+                if rec is None or eff is None:  # ありえない日付（2月30日など）
+                    continue
                 if fy_start <= rec <= fy_end and 0 <= (eff - rec).days <= 200:
                     pay[rec.month] = eff.month
     res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
@@ -843,7 +850,9 @@ def read_b(code, meta, ann, half):
         mid = re.search(r"基準日\s*\|\s*(?:決議日|決議年月日)\s*\|\s*効力発生日", chunk)
         if mid:  # 「基準日 | 決議日 | 効力発生日」の順の表
             for r in re.finditer(r"\|\s*" + D + r"\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
-                rec, eff = dates_in(r.group(1))[0], dates_in(r.group(3))[0]
+                rec, eff = first_date(r.group(1)), first_date(r.group(3))
+                if rec is None or eff is None:  # ありえない日付（2月30日など）
+                    continue
                 if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
             continue
@@ -851,11 +860,15 @@ def read_b(code, meta, ann, half):
             seg = re.split(r"取締役会|株主総会|決議", chunk[max(0, r.start() - 80):r.start()])[-1]  # この行の中だけ
             if re.search(r"優先\s*株|種類\s*株式", seg):
                 continue
-            rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+            rec, eff = first_date(r.group(1)), first_date(r.group(2))
+            if rec is None or eff is None:  # ありえない日付（2月30日など）
+                continue
             if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
         for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*効力発生日\s*\|?\s*" + D, chunk):
-            rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
+            rec, eff = first_date(r.group(1)), first_date(r.group(2))
+            if rec is None or eff is None:  # ありえない日付（2月30日など）
+                continue
             if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
     res["paymentMonths"] = sorted(set(pay.values()))
