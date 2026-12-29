@@ -194,7 +194,7 @@ BENEFIT_WORDS = re.compile(r"優待|贈呈|進呈|割引|優遇|ポイント|ク
 
 
 def classify_benefit(text):
-    t = norm(text)
+    t = re.sub(r"^[\s|]+", "", norm(text))
     if not t:
         return "判断できない", "特典の欄が読めない"
     first = t.split("|")[0].strip()
@@ -230,7 +230,7 @@ def months_and_day(pairs):
 
 
 SPLIT_TEXT_RE = [
-    re.compile(r"(\d+)株につき[、,]?\s*(\d+)株"),
+    re.compile(r"(\d+)株につき[、,]?\s*(?:当社)?(?:普通株式)?\s*(\d+)株"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株とする(?:株式)?(?:分割|併合)"),
     re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
