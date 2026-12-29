@@ -197,7 +197,7 @@ def classify_benefit(text):
     t = re.sub(r"^[\s|]+", "", norm(text))
     if not t:
         return "判断できない", "特典の欄が読めない"
-    first = t.split("|")[0].strip()
+    first = re.split(r"\(注\)|（注）", t.split("|")[0])[0].strip()
     if NEG_RE.match(t) or NEG_RE.match(first):
         return "なし", ""
     if re.search(r"廃止", t):
@@ -629,7 +629,8 @@ def read_a(code, meta, ann, half):
                 hit = [j for j, c in enumerate(r) if "1株当たり" in c]
                 if hit:  # 右から数えた列の位置（決議の欄が2つに分かれた行があるため）
                     col = len(r) - 1 - hit[0]
-                elif col is not None and r and dates_in(r[0]) and len(r) > col:
+                elif col is not None and r and dates_in(r[0]) and len(r) > col \
+                        and not re.search(r"優先\s*株|種類\s*株式", " ".join(r)):
                     v = to_num(r[len(r) - 1 - col])
                     if v is not None:
                         amounts[f"row{i:03d}"] = v
@@ -641,6 +642,20 @@ def read_a(code, meta, ann, half):
         fs.sort(key=lambda f: 0 if f["context"].endswith("NonConsolidatedMember") else 1)
         return to_num(fs[0]["value"]) if fs and to_num(fs[0]["value"]) is not None else None
     res["annualPerShare"] = current("DividendPaidPerShareSummaryOfBusinessResults")
+    if res["annualPerShare"] is None and not ann["facts"].get("DividendPaidPerShareSummaryOfBusinessResults"):
+        # タグが無い（種類株式がある会社など）：主要な経営指標等の推移の表の「普通株式」の行の最後の年
+        s = norm(section(ann["text"], r"主要な経営指標等の推移\s*】", r"【", 15000).replace("\n", " "))
+        m = re.search(r"1株当たり配当額[^|]*(?:\|\s*)+(?:普通株式\s*\|\s*)?\(円\)\s*\|", s)
+        if m:
+            vals = []
+            for c in s[m.end():m.end() + 400].split("|"):
+                c = c.strip()
+                if not re.fullmatch(r"[\d,.\-―－△]+", c):
+                    break
+                vals.append(c)
+            v = to_num(vals[-1]) if vals else None
+            res["annualPerShare"] = v
+            notes.append("主要な経営指標の1株当たり配当額のタグが無く、本文の表（普通株式）から読んだ")
     res["interimPerShare"] = current("InterimDividendPaidPerShareSummaryOfBusinessResults")
     res["listingDate"], res["listingText"] = listing_date(ann)
 
@@ -665,7 +680,7 @@ def read_a(code, meta, ann, half):
             if has_head and head is None:  # 配当の表の見出しより前の表（自己株式の取得など）は読まない
                 ds = []
             if re.search(r"自\s*\S*\d{1,2}日\s*至", norm(" ".join(r))) or re.search(r"[~〜～]", " ".join(r)) \
-                    or any(re.search(r"優先\s*株|種類\s*株式", c) for c in r):  # 期間の行・自己株式の取得期間・優先株式の配当は除く
+                    or any(re.search(r"優先\s*株|種類\s*株式|子会社株式|現物", c) for c in r):  # 期間の行・自己株式の取得期間・優先株式の配当は除く
                 ds = []
             if len(ds) >= 2:
                 rec, eff = ds[-2], ds[-1]
@@ -709,6 +724,21 @@ def read_a(code, meta, ann, half):
                 elif 0 < ratio < 0.75 and abs(1 / ratio - round(1 / ratio)) < 0.01:
                     ratio = round(1 / round(1 / ratio), 6)
                 else:
+                    continue
+                btxt = norm(html_text(b["html"]))
+                refs = re.findall(r"\d+", "".join(re.findall(r"\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)", norm(r[0]))[0]) if re.search(r"\(注", norm(r[0])) else "")
+                if refs:
+                    k = btxt.find("(注)", btxt.find(r[-1]) if r[-1] else 0)
+                    ntxt = btxt[k:] if k >= 0 else btxt
+                    segs = []
+                    for n in refs:
+                        mm = re.search(r"(?:\(注\)\s*|\s|^)%s\s*[.．)）]|\(注\s*%s\s*\)(?!\s*\|)" % (n, n), ntxt)
+                        if mm:
+                            nx = re.search(r"\s%d\s*[.．)）]|\(注\s*%d\s*\)" % (int(n) + 1, int(n) + 1), ntxt[mm.end():])
+                            segs.append(ntxt[mm.end():mm.end() + nx.start() if nx else len(ntxt)])
+                    if segs and not any(re.search(r"分\s?割|併\s?合", s_) for s_ in segs):
+                        continue  # 注記が分割・併合でない（第三者割当・新株予約権の行使など）
+                elif not re.search(r"分\s?割|併\s?合", btxt):
                     continue
                 rg = RANGE_RE.search(norm(r[0]))
                 if rg:  # 期間の行：日付は文から探す
@@ -873,7 +903,7 @@ def process(code, meta, raw=None):
                     adjusted = (s, cand)
     if adjusted:
         notes.append(f"期中の分割（{adjusted[0]['effectiveDate']} 1→{adjusted[0]['ratio']:g}）の前の配当を分割後に直すと、主要な経営指標の年額と一致")
-    elif a["annualPerShare"] != a["rowsSum"]:
+    elif a["annualPerShare"] != a["rowsSum"] and not (not a["annualPerShare"] and not a["rowsSum"]):  # 0.00 と配当なしは同じ
         mism.append({"field": "annualPerShare", "label": "配当の年額",
                      "place": "A：主要な経営指標等の推移「1株当たり配当額」／B：配当政策「当事業年度に係る剰余金の配当」の合計",
                      "a": a["annualPerShare"], "b": a["rowsSum"]})
