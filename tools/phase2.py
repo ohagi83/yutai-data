@@ -189,8 +189,25 @@ def ex_date(record_date):
     return d
 
 
-NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"優待|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|お食事券|食事券|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+
+
+def benefit_from_note(cell, full):
+    """特典の欄が「(注)2」だけのとき、株式事務の概要の注記 2 の文を返す。"""
+    m = re.fullmatch(r"\s*(?:\(注\)\s*(\d+)|\(注\s*(\d+)\s*\))\s*", norm(cell or ""))
+    if not m:
+        return cell
+    n = int(m.group(1) or m.group(2))
+    k = full.find("(注)", full.find("株主に対する特典") + 8)
+    if k < 0:
+        return cell
+    s = full[k:]
+    a = re.search(r"(?:\(注\)\s*|\s)%d\s*[.．]|\(注\s*%d\s*\)" % (n, n), s)
+    if not a:
+        return cell
+    b = re.search(r"\s%d\s*[.．]|\(注\s*%d\s*\)" % (n + 1, n + 1), s[a.end():])
+    return s[a.end():a.end() + (b.start() if b else 800)]
 
 
 def classify_benefit(text):
@@ -212,9 +229,9 @@ def record_dates(text):
     out = []
     for m, d in re.findall(r"(\d{1,2})月\s*(\d{1,2})日", t):
         out.append((int(m), int(d)))
-    if not out and re.search(r"末日", t):
-        for m in re.findall(r"(\d{1,2})月末日", t):
-            out.append((int(m), 31))
+    for m in re.findall(r"(\d{1,2})月末日?(?![\d])", t):  # 「2月末日」「9月末」
+        mm = int(m)
+        out.append((mm, 28 if mm == 2 else (30 if mm in (4, 6, 9, 11) else 31)))
     return sorted(set(out))
 
 
@@ -267,6 +284,13 @@ def split_events_from_text(t):
             if re.search(r"株式会社|\(以下|同社|当該会社", prefix) or (subj and subj.group(1) not in ("当社", "当社グループ")):
                 continue
         ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])", "", t[lo:m.end() + 1500])
+        # 推移の表の注記の中なら、次の注記（「 12.」「(注)12」）の手前まで
+        nx = re.search(r"\s1?\d\s*[.．](?![\d])\S|\(注\s*\d+\s*\)", ctx[m.end() - lo:])
+        if nx and re.search(r"株式分割\s*\(|株式併合\s*\(|によるもの", ctx[m.end() - lo:m.end() - lo + nx.start()]):
+            ctx = ctx[:m.end() - lo + nx.start()]
+        k = ctx.find("(注)", m.end() - lo)  # 後ろの「(注)」は別の話（過去の分割の説明など）
+        if k >= 0:
+            ctx = ctx[:k]
         ratio = None
         for rx in SPLIT_TEXT_RE:
             r = rx.search(ctx)
@@ -604,6 +628,7 @@ def read_a(code, meta, ann, half):
                 parts += [c for c in r2 if c]
             benefit = " | ".join(parts)
             break
+    benefit = benefit_from_note(benefit, norm(html_text(ops)))
     res["benefitText"] = benefit
     res["benefit"], why = classify_benefit(benefit or "")
     if why:
@@ -699,12 +724,13 @@ def read_a(code, meta, ann, half):
                 if fy_start <= rec <= fy_end and 0 <= (eff - rec).days <= 200:
                     pay[rec.month] = eff.month
                 pending = None
-            elif len(ds) == 1 and r and "基準日" in r[0]:
+            elif len(ds) == 1 and r and "基準日" in r[0] and not re.search(r"合併|株主総会基準日", r[0]):
                 pending = ds[0]
+                continue
             elif len(ds) == 1 and r and "効力発生日" in r[0] and pending:
                 if fy_start <= pending <= fy_end and 0 <= (ds[0] - pending).days <= 200:
                     pay[pending.month] = ds[0].month
-                pending = None
+            pending = None  # 縦の表は「基準日」の行のすぐ次の行だけ
         if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
             for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
                 rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
@@ -793,6 +819,9 @@ def read_b(code, meta, ann, half):
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
     m = re.search(r"株主に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:\(注\)|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
+    m2 = re.search(r"株主に対する特典[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\))\s*(?:\||$)", flat)
+    if m2:
+        benefit = benefit_from_note(m2.group(1), flat)
     res["benefit"], _ = classify_benefit(benefit)
 
     pol = norm(section(t, r"配当政策\s*】", r"【", 8000).replace("\n", " "))
@@ -805,7 +834,7 @@ def read_b(code, meta, ann, half):
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
-    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s", t):
+    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額", t):
         chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
         chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
         if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
