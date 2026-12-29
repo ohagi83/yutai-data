@@ -156,6 +156,7 @@
       "dividend": { "annualPerShare": null, "paymentMonths": [6, 12], "asOf": "2026-12-16" },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
+      "splits": [{ "date": "2026-03-30", "ratio": 6 }],
       "sourceUrl": "https://www.fujikura.co.jp/ir/shareholder-return/",
       "lastChecked": "2026-12-16",
       "verified": true
