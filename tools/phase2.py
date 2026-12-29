@@ -583,6 +583,14 @@ def read_a(code, meta, ann, half):
         return None
 
     rd = row_value("剰余金の配当の基準日")
+    for i, r in enumerate(rows):  # 基準日が次の行に続いている表（「9月30日」の次の行が「3月31日」だけ）
+        if r and "剰余金の配当の基準日" in r[0]:
+            for r2 in rows[i + 1:]:
+                if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*\d{1,2}月\s*\d{1,2}日\s*", norm(" ".join(r2))):
+                    rd = (rd or "") + " " + norm(" ".join(r2))
+                else:
+                    break
+            break
     res["recordDatesText"] = rd
     pairs = record_dates(rd or "")
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
