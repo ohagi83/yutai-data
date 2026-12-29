@@ -705,8 +705,8 @@ def read_a(code, meta, ann, half):
                 if fy_start <= pending <= fy_end and 0 <= (ds[0] - pending).days <= 200:
                     pay[pending.month] = ds[0].month
                 pending = None
-        if not pay:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの
-            for r in re.finditer(r"基準日\s*" + D + r"\s*\d?\s*効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
+        if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
+            for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
                 rec, eff = dates_in(r.group(1))[0], dates_in(r.group(2))[0]
                 if fy_start <= rec <= fy_end and 0 <= (eff - rec).days <= 200:
                     pay[rec.month] = eff.month
