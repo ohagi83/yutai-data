@@ -7,9 +7,47 @@ yutai-app が GitHub Pages から取得する配信データ（stocks.json・hol
 - stocks.json・holidays.json の形式は C:\projects\yutai-app\CLAUDE.md の「データ形式」に従う。
 - 読み取りに自信がない項目は review.md に「銘柄・項目・理由」で一覧にする。
 
+### 分けた配信ファイル（全上場企業へ広げるとき）
+
+stocks.json が大きくなるため、次のように分ける。アプリ側が対応するまでは stocks.json もそのまま残す。
+
+- `stocks/index.json`：一覧の目次。
+  ```json
+  {
+    "schemaVersion": 1,
+    "updatedAt": "2027-01-10",
+    "attribution": [
+      {
+        "source": "EDINET閲覧（提出）サイト",
+        "url": "https://disclosure2dl.edinet-fsa.go.jp/",
+        "license": "PDL1.0",
+        "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+        "note": "EDINET閲覧（提出）サイトの有価証券報告書・半期報告書をもとに yutai-data が編集・加工して作成"
+      }
+    ],
+    "shards": [
+      { "prefix": "1", "file": "1.json", "updatedAt": "2027-01-10", "count": 182 }
+    ]
+  }
+  ```
+  - `prefix`：銘柄コードの先頭の1文字（"1"〜"9"）。`file`：index.json と同じフォルダのファイル名。
+  - `updatedAt`：そのファイルの更新日。アプリは、保存済みより新しいファイルだけを取り直す。
+  - `count`：そのファイルの銘柄数。
+  - `attribution`：出典と加工の表示（EDINET の利用規約・PDL1.0 が求めるもの）。アプリは設定画面と銘柄の詳細画面に `source`・`url`・`license`・`licenseUrl`・`note` を出す。公式 IR ページの情報は各銘柄の sourceUrl で示す。
+- `stocks/1.json`〜`stocks/9.json`：中身の形は stocks.json と同じ（schemaVersion・updatedAt・stocks[]）。コードの先頭の文字が prefix と同じ銘柄だけを入れる。
+- 1つの銘柄は、どれか1つのファイルにだけ入れる。
+
+## 全上場企業の作業ファイル
+
+- 銘柄の一覧は EDINET コードリスト（ユーザーがブラウザでダウンロードして `sources/` に置く。commit しない）の、上場の提出者で証券コードがあるものから作る。市場区分は持たない。
+- 再開するときは、まず `work/progress.csv` を読む（commit する）。列は code・phase（済んだフェーズ）・result・memo・updatedAt。
+- 今の10社（1812・1928・2802・3003・3091・4519・5803・6501・7203・8058）の確認済みデータは上書きしない。
+- EDINET の ZIP は読んだら消す。
+
 ## データ集めのルール
 
 - 情報源は各社の公式 IR ページ・PDF のみ。TDnet・eir-parts.net・優待まとめサイトは使わない。
+- JPX のサイトの情報は使わない（許諾なしの二次利用・再配信ができないため）。銘柄の一覧は EDINET コードリストから作る。
 - 例外として、分割・併合の履歴の確認には EDINET API（金融庁）で取った有価証券報告書・半期報告書を使ってよい。`tools/edinet.py` を使い、API キーは環境変数 `EDINET_API_KEY` から読む。キーはコード・リポジトリ・会話に書かない。
 - robots.txt を守る。アクセスとアクセスの間は 6 秒以上空ける。
 - HTTP 403 が返ったら、別の方法（curl、User-Agent の変更など）で取り直さない。review.md の「手動確認」に書いて、その銘柄はそこで止める。

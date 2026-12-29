@@ -43,7 +43,7 @@ def get(path, params):
             return res.read(), res.headers.get("Content-Type", "")
     except urllib.error.HTTPError as e:
         # キーを含む URL は表示しない
-        sys.exit(f"HTTP {e.code}: {path}（403 なら取り直さずに止める）")
+        sys.exit(f"HTTP {e.code}: {path}（403・429 なら取り直さずに止める）")
     finally:
         _last_access = time.time()
 
