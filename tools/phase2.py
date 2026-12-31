@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|お食事券|食事券|商品.{0,20}お送り|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主に対し[^|]{0,200}付与|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -871,7 +871,7 @@ def read_b(code, meta, ann, half):
                 if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
             continue
-        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
+        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?(?:\s*\(内訳\)[^|]{0,60})?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
             seg = re.split(r"取締役会|株主総会|決議", chunk[max(0, r.start() - 80):r.start()])[-1]  # この行の中だけ
             if re.search(r"優先\s*株|種類\s*株式", seg):
                 continue
