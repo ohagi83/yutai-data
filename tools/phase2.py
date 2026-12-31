@@ -310,7 +310,10 @@ def split_events_from_text(t):
         if ratio is None:
             continue
         eff = None
-        e = re.search(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D, ctx) or re.search(D + r"\s*を効力発生日", ctx)
+        # 分割の文の前に「(注)」があれば、その手前（配当の表など別の表）の「効力発生日」は見ない
+        k0 = ctx.rfind("(注)", 0, m.start() - lo)
+        k0 = k0 if k0 >= 0 else 0
+        e = re.compile(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D).search(ctx, k0) or re.compile(D + r"\s*を効力発生日").search(ctx, k0)
         if not e:
             end = ctx.find("。", m.end() - lo)
             for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx[:end if end >= 0 else len(ctx)]):
@@ -675,6 +678,15 @@ def read_a(code, meta, ann, half):
                     v = to_num(r[len(r) - 1 - col])
                     if v is not None:
                         amounts[f"row{i:03d}"] = v
+    if not amounts and not table_rows(pol_html):  # 表が無いとき：今期の配当を述べた文が1つだけなら、その額
+        hits = []
+        for sent in re.split(r"。", html_text(pol_html)):
+            sent = norm(sent)
+            if re.search(r"今期|当期|当事業年度", sent) and not re.search(r"次期|来期|中間|優先株|種類株式|記念|特別", sent):
+                hits += re.findall(r"1株(?:当たり|につき)\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent)
+        if len(hits) == 1:
+            amounts["text"] = float(hits[0][0]) + (int(hits[0][1]) / 100 if hits[0][1] else 0)
+            notes.append("配当政策に表が無く、文の当期の配当の額を使った")
     res["dividendRows"] = [amounts[k] for k in sorted(amounts) if amounts[k] is not None]
     res["rowsSum"] = round(sum(res["dividendRows"]), 2) if res["dividendRows"] else None
     # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
