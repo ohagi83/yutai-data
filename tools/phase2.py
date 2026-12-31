@@ -664,6 +664,14 @@ def read_a(code, meta, ann, half):
         if not amounts:
             amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
             notes.append("配当政策の表は普通株式以外の株式の配当だけ")
+    # 配当政策の表に前期末の配当（期首から100日以内の決議）の行があるときは除く（当期の配当の行が別にあるとき）
+    if amounts and len(data_rows) == len(amounts) > 1:
+        fy_s = dt.date.fromisoformat(meta["annual"]["periodStart"])
+        keys = sorted(amounts)
+        old_keys = [k for k, r in zip(keys, data_rows)
+                    if (dates_in(r[0]) or dates_in(r[1]))[0] < fy_s + dt.timedelta(days=100)]
+        if old_keys and len(old_keys) < len(keys):  # 除いた合計が年額と合うときだけ使う（process で判断）
+            res["rowsWithoutOld"] = [amounts[k] for k in keys if k not in old_keys and amounts[k] is not None]
     if not amounts and "優先株" in html_text(pol_html):
         notes.append("配当政策の表に優先株式の配当があり、表から普通株式の配当を決められない")
     elif not amounts:  # タグが無いときは、配当政策の表（決議年月日｜総額｜1株当たり配当額）を読む
@@ -972,7 +980,21 @@ def process(code, meta, raw=None):
                 cand = round(sum(rows_[:-1]) / s["ratio"] + rows_[-1], 2)
                 if abs(cand - a["annualPerShare"]) < 0.01:
                     adjusted = (s, cand)
-    if adjusted:
+    alt = a.get("rowsWithoutOld")
+    if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
+        a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
+        notes.append("配当政策の表に前期末の配当（期首から100日以内の決議）の行があり、除くと主要な経営指標の年額と一致")
+    if not adjusted and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"]:
+        fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
+        for s in a["splits"] or []:
+            eff = s.get("effectiveDate") or s.get("recordDate")
+            if eff and fy_s <= eff <= fy_e and abs(a["rowsSum"] * s["ratio"] - a["annualPerShare"]) < 0.01 \
+                    and re.search(r"1株当たり配当額は[^。]{0,30}分割前", norm(ann["text"])):
+                notes.append(f"主要な経営指標の年額は期中の分割（{eff} 1→{s['ratio']:g}）の前の基準と書類にある（分割後の額は {a['rowsSum']:g}）")
+                adjusted = "pre"
+    if adjusted == "pre":
+        pass
+    elif adjusted:
         notes.append(f"期中の分割（{adjusted[0]['effectiveDate']} 1→{adjusted[0]['ratio']:g}）の前の配当を分割後に直すと、主要な経営指標の年額と一致")
     elif a["annualPerShare"] != a["rowsSum"] and not (not a["annualPerShare"] and not a["rowsSum"]):  # 0.00 と配当なしは同じ
         mism.append({"field": "annualPerShare", "label": "配当の年額",
