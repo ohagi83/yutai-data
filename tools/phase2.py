@@ -680,13 +680,19 @@ def read_a(code, meta, ann, half):
                         amounts[f"row{i:03d}"] = v
     if not amounts and not table_rows(pol_html):  # 表が無いとき：今期の配当を述べた文が1つだけなら、その額
         hits = []
-        for sent in re.split(r"。", html_text(pol_html)):
+        pt = norm(html_text(pol_html))
+        k = pt.find("当事業年度に係る剰余金の配当")
+        if k >= 0:  # 箇条書き「(1)決議年月日 … (3)1株当たり配当額 10円」
+            hits = re.findall(r"1株当たり(?:の)?配当(?:額|金)\s*[:：]?\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", pt[k:])
+            if len(hits) == 1 and re.search(r"優先株|種類株式", pt[k:]):
+                hits = []
+        for sent in ([] if hits else re.split(r"。", html_text(pol_html))):
             sent = norm(sent)
             if re.search(r"今期|当期|当事業年度", sent) and not re.search(r"次期|来期|中間|優先株|種類株式|記念|特別", sent):
                 hits += re.findall(r"1株(?:当たり|につき)\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent)
         if len(hits) == 1:
             amounts["text"] = float(hits[0][0]) + (int(hits[0][1]) / 100 if hits[0][1] else 0)
-            notes.append("配当政策に表が無く、文の当期の配当の額を使った")
+            notes.append("配当政策に表が無く、文・箇条書きの当期の配当の額を使った")
     res["dividendRows"] = [amounts[k] for k in sorted(amounts) if amounts[k] is not None]
     res["rowsSum"] = round(sum(res["dividendRows"]), 2) if res["dividendRows"] else None
     # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
