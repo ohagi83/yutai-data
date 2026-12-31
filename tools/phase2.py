@@ -257,7 +257,8 @@ def months_and_day(pairs):
 SPLIT_TEXT_RE = [
     re.compile(r"(\d+)株につき[、,]?\s*(?:当社)?(?:普通株式)?\s*(\d+)株"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株とする(?:株式)?(?:分割|併合)"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株と?する(?:株式)?(?:分割|併合)"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株にする(?:株式)?(?:分割|併合)"),
     re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
@@ -898,7 +899,7 @@ def read_b(code, meta, ann, half):
                 continue
             if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
-        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*効力発生日\s*\|?\s*" + D, chunk):
+        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*)?効力発生日\s*\|?\s*" + D, chunk):
             rec, eff = first_date(r.group(1)), first_date(r.group(2))
             if rec is None or eff is None:  # ありえない日付（2月30日など）
                 continue
@@ -921,6 +922,19 @@ def read_b(code, meta, ann, half):
                 ratio = bal / (bal - inc)
                 ratio = float(round(ratio)) if ratio >= 1.5 else round(1 / round(1 / ratio), 6)
                 events.append({"effectiveDate": dates_in(r.group(1))[0].isoformat(), "recordDate": None, "ratio": ratio})
+        # 注記が番号なしの「(注) 1株を5株にする株式分割によるもの」1つだけ：増減数と残高の比率が同じ行の日付を使う
+        nm = re.search(r"\(注\)\s*(?!\d)([^|]*?(?:分割|併合)[^|]*)", sec)
+        if nm and not re.search(r"\(注\)\s*\d|\(注\s*\d", sec):
+            tr = None
+            for rx in SPLIT_TEXT_RE:
+                q = rx.search(nm.group(1))
+                if q:
+                    tr = round(int(q.group(2).replace(",", "")) / int(q.group(1).replace(",", "")), 6)
+                    break
+            for r in re.finditer(r"(?<![~〜～])(?<![~〜～]\s)" + D + r"\s*\|\s*([\d,△-]+)\s*\|\s*([\d,]+)\s*\|", sec[:nm.start()]):
+                inc, bal = to_num(r.group(2)), to_num(r.group(3))
+                if tr and inc is not None and bal and bal - inc > 0 and abs(bal / (bal - inc) - tr) < 0.01 * tr:
+                    events.append({"effectiveDate": dates_in(r.group(1))[0].isoformat(), "recordDate": None, "ratio": tr})
         for mm in re.finditer(r"重要な後発事象", tt):
             events += split_events_from_text(tt[mm.end():mm.end() + 3000])
     res["splits"] = finish_splits(events)
