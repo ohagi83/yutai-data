@@ -890,6 +890,10 @@ def read_b(code, meta, ann, half):
             if re.search(r"優先\s*株|種類\s*株式", seg):
                 continue
             rec, eff = first_date(r.group(1)), first_date(r.group(2))
+            # 直前の見出しが「効力発生日 | 基準日」の順なら入れ替える
+            hd = [(h.start(), h.group(1)) for h in re.finditer(r"(基準日\s*\|\s*効力発生日|効力発生日\s*\|\s*基準日)", chunk[:r.start()])]
+            if hd and hd[-1][1].startswith("効力発生日"):
+                rec, eff = eff, rec
             if rec is None or eff is None:  # ありえない日付（2月30日など）
                 continue
             if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
