@@ -332,8 +332,13 @@ def split_events_from_text(t):
                 if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)", ctx[c.end():c.end() + 20]):
                     e = c
                     break
+        extra = None
         if e:
             eff = dates_in(e.group(1))[0]
+            # 「2025年8月2日及び2025年9月1日付で…それぞれ1株につき10株（合計1株につき100株）」：2回の分割
+            p1 = re.search(D + r"\s*(?:及び|および|・)\s*$", ctx[:e.start(1)])
+            if p1 and re.search(r"それぞれ|合計", ctx):
+                extra = dates_in(p1.group(1))[0]
         rec = None
         r2 = re.search(D + r"\s*(?:\(?最終\)?)?を基準日", ctx) or re.search(r"(?<!公告日)(?<!\()基準日\s*[:：|]?\s*" + D, ctx) or \
             re.search(r"\)基準日\s*[:：|]?\s*" + D, ctx) or re.search(D + r"\s*(?:の)?最終の株主名簿", ctx)
@@ -341,6 +346,9 @@ def split_events_from_text(t):
             rec = dates_in(r2.group(1))[0]
         if eff is None and rec is None:
             continue
+        if extra and extra < eff:
+            out.append({"effectiveDate": extra.isoformat(), "recordDate": None, "ratio": ratio})
+            rec = None  # 基準日がどちらの分割のものか分からない
         out.append({"effectiveDate": eff.isoformat() if eff else None,
                     "recordDate": rec.isoformat() if rec else None, "ratio": ratio})
     return out
@@ -692,7 +700,8 @@ def read_a(code, meta, ann, half):
     if why:
         notes.append(why)
     koukoku = row_value("公告掲載方法") or ""
-    urls = re.findall(r"https?://[^\s|）)」、。]+", norm(koukoku))
+    urls = re.findall(r"https?://[A-Za-z0-9.\-]+(?::\d+)?(?:/[A-Za-z0-9._~%!$&'*+,;=:@/\-?#]*)?", re.sub(r"(https?://[A-Za-z0-9.\-/]*[./])\s+(?=[A-Za-z0-9])", r"\1", norm(koukoku)))  # URL の文字だけ（後ろの「ただし」などを含めない）
+    urls = [u.rstrip(".,;:") for u in urls]
     res["website"] = urls[0] if urls else None
 
     # 当事業年度の配当（配当の状況の表のタグ）
@@ -796,7 +805,7 @@ def read_a(code, meta, ann, half):
     if res["annualPerShare"] is None and not ann["facts"].get("DividendPaidPerShareSummaryOfBusinessResults"):
         # タグが無い（種類株式がある会社など）：主要な経営指標等の推移の表の「普通株式」の行の最後の年
         s = norm(section(ann["text"], r"主要な経営指標等の推移\s*】", r"【", 15000).replace("\n", " "))
-        m = re.search(r"1株当たり配当額[^|]*(?:\|\s*)+(?:普通株式\s*\|\s*)?\(円\)\s*\|", s)
+        m = re.search(r"1株当たり配当額[^|]*(?:\|\s*)+(?:普通株式\s*(?:\(注\s*\d*\)\s*\d*)?\s*\|\s*)?\(円\)\s*\|", s)
         if m:
             vals = []
             for c in s[m.end():m.end() + 400].split("|"):
@@ -908,6 +917,16 @@ def read_a(code, meta, ann, half):
                                     break
                             if ratio:
                                 break
+                        if ratio is None and segs and any(re.search(r"分\s?割|併\s?合", s_) and any(rx.search(s_) for rx in SPLIT_TEXT_RE) for s_ in segs):
+                            # 行の注記が分割・併合なのに、行の数と注記の比率が合わない（複数回の分割と新株予約権の行使が1行に混ざっているなど）
+                            # 期間の行で、書類の文にその期間の分割・併合の日付が2つ以上ある（1行に2回の分割）ときは「決められない」
+                            rg0 = RANGE_RE.search(norm(r[0]))
+                            if rg0:
+                                lo_, hi_ = dates_in(rg0.group(1))[0].isoformat(), dates_in(rg0.group(2))[0].isoformat()
+                                days_ = {e["effectiveDate"] for tx in (ann["text"], (half or {}).get("text") or "")
+                                         for e in split_events_from_text(tx) if e["effectiveDate"] and lo_ <= e["effectiveDate"] <= hi_}
+                                if len(days_) >= 2:
+                                    events.append({"effectiveDate": None, "recordDate": None, "ratio": raw_ratio, "unresolved": f"{lo_}〜{hi_}"})
                 if ratio is None:
                     continue
                 elif not re.search(r"分\s?割|併\s?合", btxt):
@@ -1102,7 +1121,10 @@ def compare(a, b):
     for key, label, place in COMPARE:
         va, vb = a.get(key), b.get(key)
         if key == "splits":
-            same = split_key(va) == split_key(vb)
+            # 効力発生日を決められない分割・併合があれば「決められない」として比べる（「なし」と同じにしない）
+            va = None if a.get("unresolvedSplits") else va
+            vb = None if b.get("unresolvedSplits") else vb
+            same = (va is None and vb is None) or (va is not None and vb is not None and split_key(va) == split_key(vb))
         else:
             same = va == vb
         if not same:
@@ -1143,10 +1165,12 @@ def process(code, meta, raw=None):
         a["dividendRows"], a["rowsSum"] = tb, round(sum(tb), 2)
         notes.append("配当政策の表のタグが表と合わず（一部の行にしか無い、または銭が落ちている）、表の列を読むと主要な経営指標の年額と一致")
     yt = a.get("yearFromText")
-    if yt is not None and a["annualPerShare"] is not None and a["interimPerShare"] and len(a["dividendRows"]) == 1 \
-            and abs(yt - a["annualPerShare"]) < 0.01 and abs(a["interimPerShare"] + a["rowsSum"] - yt) < 0.01:
-        a["dividendRows"], a["rowsSum"] = [a["interimPerShare"], a["dividendRows"][0]], round(yt, 2)
-        notes.append("配当政策のタグが期末の配当だけで、文に「中間配当と合わせて当期の1株当たりの配当は年N円」とあり、中間配当と足すと主要な経営指標の年額と一致")
+    if a["annualPerShare"] is not None and a["interimPerShare"] and len(a["dividendRows"]) == 1 \
+            and a["dividendRows"][0] != a["interimPerShare"] and a["annualPerShare"] != a["rowsSum"] \
+            and abs(a["interimPerShare"] + a["rowsSum"] - a["annualPerShare"]) < 0.01 \
+            and (yt is None or abs(yt - a["annualPerShare"]) < 0.01):
+        a["dividendRows"], a["rowsSum"] = [a["interimPerShare"], a["dividendRows"][0]], a["annualPerShare"]
+        notes.append("配当政策の当事業年度の配当が期末の1行だけで、主要な経営指標の中間配当と足すと年額と一致" + ("（文にも年の合計がある）" if yt is not None else ""))
     alt = a.get("rowsWithoutOld")
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
