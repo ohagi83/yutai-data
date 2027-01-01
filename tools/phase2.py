@@ -293,7 +293,7 @@ def split_events_from_text(t):
             subj = re.search(r"([^\s、。|()]{2,30})は[、,]", prefix)
             if re.search(r"株式会社|\(以下|同社|当該会社", prefix) or (subj and subj.group(1) not in ("当社", "当社グループ")):
                 continue
-        ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])", "", t[lo:m.end() + 1500])
+        ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])|(?<=\d) (?=株に?つき)", "", t[lo:m.end() + 1500])
         # 推移の表の注記の中なら、次の注記（「 12.」「(注)12」）の手前まで
         nx = re.search(r"\s1?\d\s*[.．](?![\d])\S|\(注\s*\d+\s*\)", ctx[m.end() - lo:])
         if nx and re.search(r"株式分割\s*\(|株式併合\s*\(|によるもの", ctx[m.end() - lo:m.end() - lo + nx.start()]):
