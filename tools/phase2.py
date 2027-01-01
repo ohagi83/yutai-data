@@ -264,13 +264,18 @@ def months_and_day(pairs):
     return months, "複数"
 
 
+def rat(x):
+    """比率の丸め：ふつうは小数6桁。大きな併合（3,204,500株を1株）は有効数字6桁。"""
+    return round(x, 6) if x >= 0.001 else float(f"{x:.6g}")
+
+
 SPLIT_TEXT_RE = [
-    re.compile(r"(\d+)株につき[、,]?\s*(?:当社)?(?:普通株式)?\s*(\d+)株"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株と?する(?:株式の?)?(?:分割|併合)"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株にする(?:株式)?(?:分割|併合)"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株の割合(?:をもって|で|にて)?[^。]{0,10}(?:分割|併合)"),
-    re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
+    re.compile(r"((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株につき[、,]?\s*(?:当社)?(?:普通株式)?\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株"),
+    re.compile(r"((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株を[、,]?\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株に(?:株式)?(?:分割|併合)"),
+    re.compile(r"((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株を[、,]?\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株と?する(?:株式の?)?(?:分割|併合)"),
+    re.compile(r"((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株を[、,]?\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株にする(?:株式)?(?:分割|併合)"),
+    re.compile(r"((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株を[、,]?\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株の割合(?:をもって|で|にて)?[^。]{0,10}(?:分割|併合)"),
+    re.compile(r"(?:分割|併合)\s*\(\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株を\s*((?<![\d,])\d{1,3}(?:,\d{3})+|(?<![\d,])\d+)株\s*\)"),
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
 ]
@@ -317,7 +322,7 @@ def split_events_from_text(t):
             if r:
                 a, b = int(r.group(1).replace(",", "")), int(r.group(2).replace(",", ""))
                 if a and b and a != b:
-                    ratio = round(b / a, 6)
+                    ratio = rat(b / a)
                     break
         if ratio is None:
             continue
@@ -326,12 +331,21 @@ def split_events_from_text(t):
         k0 = ctx.rfind("(注)", 0, m.start() - lo)
         k0 = k0 if k0 >= 0 else 0
         e = re.compile(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D + r"(?!\s*\|?\s*(?:定時|臨時)?(?:株主総会|取締役会))").search(ctx, k0) or re.compile(D + r"\s*を効力発生日").search(ctx, k0)
+        end = ctx.find("。", m.end() - lo)
+        if e and end >= 0 and e.start() > end:  # 分割の文より後ろ（別の注記の「…を効力発生日として資本金…」など）
+            e0 = e
+            # まず分割の文の中の効力発生日
+            e = re.compile(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D + r"(?!\s*\|?\s*(?:定時|臨時)?(?:株主総会|取締役会))").search(ctx, k0, end) \
+                or re.compile(D + r"\s*を効力発生日").search(ctx, k0, end)
+        else:
+            e0 = None
         if not e:
-            end = ctx.find("。", m.end() - lo)
             for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx[:end if end >= 0 else len(ctx)]):
-                if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)", ctx[c.end():c.end() + 20]):
+                if not re.match(r"\s*(?:の|開催の)?\s*(?:取締役会|株主総会|決議)|\s*(?:当社株式は)?\s*(?:\S{0,30}市場(?:において|で)?)?\s*上場廃止|\s*整理銘柄", ctx[c.end():c.end() + 40]):
                     e = c
                     break
+        if not e:
+            e = e0  # 文の中に「…付で」が無ければ、前のとおり後ろの効力発生日を使う
         extra = None
         if e:
             eff = dates_in(e.group(1))[0]
@@ -416,7 +430,7 @@ def split_events_from_rows(sec, texts=()):
                         # 注記の「2026年10月1日付で…1株を5株に分割」の日付（「株式分割」の語が無く文からは拾えないもの）
                         fu = {dates_in(q.group(1))[0] for q in re.finditer(D + r"\s*付(?:け)?(?:で|にて|をもって)", note[:mm.end()])}
                         day = fu.pop() if len(fu) == 1 else dates_in(dated[0].group(1))[0]
-                        return [{"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)}]
+                        return [{"effectiveDate": day.isoformat(), "recordDate": None, "ratio": rat(b / a)}]
         return []
     tail = sec[rows[-1].end():]
     k = tail.find("(注)")
@@ -465,9 +479,9 @@ def split_events_from_rows(sec, texts=()):
                     a, b = int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))
                     if a and b and a != b:
                         if start:
-                            out.append(resolve_range(start, day, round(b / a, 6), texts))
+                            out.append(resolve_range(start, day, rat(b / a), texts))
                         else:
-                            out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)})
+                            out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": rat(b / a)})
                     break
     return out
 
@@ -1077,7 +1091,7 @@ def read_b(code, meta, ann, half):
                         if mm2:
                             a_, b_ = int(mm2.group(1).replace(",", "")), int(mm2.group(2).replace(",", ""))
                             if a_ and b_ and a_ != b_ and abs(cr - b_ / a_) <= 0.02 * (b_ / a_):
-                                events.append({"effectiveDate": d0.isoformat(), "recordDate": None, "ratio": round(b_ / a_, 6)})
+                                events.append({"effectiveDate": d0.isoformat(), "recordDate": None, "ratio": rat(b_ / a_)})
                             break
         # 注記が番号なしの「(注) 1株を5株にする株式分割によるもの」1つだけ：増減数と残高の比率が同じ行の日付を使う
         nm = re.search(r"\(注\)\s*(?!\d)([^|]*?(?:分割|併合)[^|]*)", sec)
@@ -1086,7 +1100,7 @@ def read_b(code, meta, ann, half):
             for rx in SPLIT_TEXT_RE:
                 q = rx.search(nm.group(1))
                 if q:
-                    tr = round(int(q.group(2).replace(",", "")) / int(q.group(1).replace(",", "")), 6)
+                    tr = rat(int(q.group(2).replace(",", "")) / int(q.group(1).replace(",", "")))
                     break
             for r in re.finditer(r"(?<![~〜～])(?<![~〜～]\s)" + D + r"\s*\|\s*([\d,△-]+)\s*\|\s*([\d,]+)\s*\|", sec[:nm.start()]):
                 inc, bal = to_num(r.group(2)), to_num(r.group(3))
