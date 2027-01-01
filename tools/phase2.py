@@ -456,7 +456,7 @@ def split_events_from_rows(sec, texts=()):
     starts.sort()
     for i, (s, e, n) in enumerate(starts):
         body = notes_text[e:starts[i + 1][0] if i + 1 < len(starts) else len(notes_text)]
-        nx = re.search(r"\s%d\s*[.．](?:(?!\d)|(?=\d{4}年))|\(注\)\s*%d\s" % (n + 1, n + 1), body)  # 行から参照されていない次の注記の手前まで
+        nx = re.search(r"\s%d\s*[.．](?:(?!\d)|(?=\d{4}年))|\(注\)\s*%d\s|\(注\s*%d\s*\)|。\s*%d\s+(?=当社|\d{4}年|普通株式|株式)" % (n + 1, n + 1, n + 1, n + 1), body)  # 行から参照されていない次の注記の手前まで
         notes[n] = body[:nx.start()] if nx else body
     if len(refs) == 1 and refs[0] not in notes:
         notes[refs[0]] = notes_text
@@ -621,12 +621,15 @@ def select_docs():
         by.setdefault(d["secCode"][:4], []).append(d)
     out = {}
     for code, ds in by.items():
-        annual = sorted([d for d in ds if d["docTypeCode"] == "120" and d.get("xbrlFlag") == "1"],
+        # 会社が委託者・発行者として出す信託・投資証券の有報（「有価証券報告書（内国信託受益証券等）」など）は除く
+        annual = sorted([d for d in ds if d["docTypeCode"] == "120" and d.get("xbrlFlag") == "1"
+                         and not re.search(r"信託|受益証券|投資証券", d.get("docDescription") or "")],
                         key=lambda d: d["submitDateTime"])
         if not annual:
             continue
         a = annual[-1]
         halves = sorted([d for d in ds if d["docTypeCode"] == "160" and d.get("xbrlFlag") == "1"
+                         and not re.search(r"信託|受益証券|投資証券", d.get("docDescription") or "")
                          and (d.get("periodStart") or "") > (a.get("periodEnd") or "")],
                         key=lambda d: d["submitDateTime"])
         corrections = [d["docID"] for d in ds if d["docTypeCode"] == "130" and d.get("parentDocID") == a["docID"]]
@@ -745,6 +748,13 @@ def read_a(code, meta, ann, half):
         if not amounts:
             amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
             notes.append("配当政策の表は普通株式以外の株式の配当だけ")
+    # 現物配当（配当財産の種類が「有価証券」など）の行は除く：金銭の配当ではない
+    if amounts and "_" not in amounts and len(data_rows) == len(amounts) and any(any(re.fullmatch(r"\s*有価証券\s*", c) for c in r) for r in data_rows):
+        keys = sorted(amounts)
+        for k, r in zip(keys, data_rows):
+            if any(re.fullmatch(r"\s*有価証券\s*", c) for c in r):
+                del amounts[k]
+        notes.append("配当政策の現物配当の行は除いた")
     # 表の前に「(A種種類株式)」「(優先株式)」の見出しだけがあり、表に普通株式の行が無い：普通株式の配当ではない
     pt0 = norm(html_text(pol_html))
     if amounts and "_" not in amounts and data_rows and re.search(r"\(\s*[A-Z第一二三\d]*種?\s*(?:種類株式|優先株式)\s*\)", pt0) \
@@ -883,7 +893,7 @@ def read_a(code, meta, ann, half):
             if has_head and head is None:  # 配当の表の見出しより前の表（自己株式の取得など）は読まない
                 ds = []
             if re.search(r"自\s*\S*\d{1,2}日\s*至", norm(" ".join(r))) or re.search(r"[~〜～]", " ".join(r)) \
-                    or any(re.search(r"優先\s*株|種類\s*株式|子会社株式|現物", c) for c in r):  # 期間の行・自己株式の取得期間・優先株式の配当は除く
+                    or any(re.search(r"優先\s*株|種類\s*株式|子会社株式|現物|^\s*有価証券\s*$", c) for c in r):  # 「有価証券」の列：金銭以外（現物）の配当  # 期間の行・自己株式の取得期間・優先株式の配当は除く
                 ds = []
             if len(ds) >= 2:
                 rec, eff = ds[-2], ds[-1]
@@ -941,9 +951,10 @@ def read_a(code, meta, ann, half):
                     ntxt = btxt[k:] if k >= 0 else btxt
                     segs = []
                     for n in refs:
-                        mm = re.search(r"(?:\(注\)\s*|\s|^)%s\s*[.．)）]|\(注\s*%s\s*\)(?!\s*\|)" % (n, n), ntxt)
+                        mm = re.search(r"(?:\(注\)\s*|\s|^)%s\s*[.．)）]|\(注\s*%s\s*\)(?!\s*\|)" % (n, n), ntxt) or \
+                            re.search(r"(?:\(注\)\s*|\s|^)%s\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|発行済|第三者|無償|合併)" % n, ntxt)  # 番号の後に「.」が無い注記
                         if mm:
-                            nx = re.search(r"\s%d\s*[.．)）]|\(注\s*%d\s*\)" % (int(n) + 1, int(n) + 1), ntxt[mm.end():])
+                            nx = re.search(r"\s%d\s*[.．)）]|\(注\s*%d\s*\)|。\s*%d\s+(?=当社|\d{4}年|普通株式|株式)" % (int(n) + 1, int(n) + 1, int(n) + 1), ntxt[mm.end():])
                             segs.append(ntxt[mm.end():mm.end() + nx.start() if nx else len(ntxt)])
                     if segs and not any(re.search(r"分\s?割|併\s?合", s_) for s_ in segs):
                         continue  # 注記が分割・併合でない（第三者割当・新株予約権の行使など）
@@ -1029,6 +1040,9 @@ def read_b(code, meta, ann, half):
     pol = norm(section(t, r"配当政策\s*】", r"【", 8000).replace("\n", " "))
     amts = []
     k = pol.find("決議年月日")
+    kx = pol.find("現物配当は以下")  # 現物配当の表は金銭の配当ではない
+    if kx > 0:
+        pol = pol[:kx]
     for mm in re.finditer(r"(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)[^|\d]{0,20}\|(?:\s*[^|\d]+\|){0,2}\s*([\d,]+)\s*(?:千円|百万円|円)?\s*\|\s*([\d,]+(?:\.\d+)?)\s*円?\s*\|", pol[k:] if k >= 0 else ""):
         amts.append(to_num(mm.group(3)))
     res["annualPerShare"] = round(sum(amts), 2) if amts else None
