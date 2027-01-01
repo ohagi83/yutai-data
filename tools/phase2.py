@@ -737,6 +737,12 @@ def read_a(code, meta, ann, half):
         if not amounts:
             amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
             notes.append("配当政策の表は普通株式以外の株式の配当だけ")
+    # 表の前に「(A種種類株式)」「(優先株式)」の見出しだけがあり、表に普通株式の行が無い：普通株式の配当ではない
+    pt0 = norm(html_text(pol_html))
+    if amounts and "_" not in amounts and data_rows and re.search(r"\(\s*[A-Z第一二三\d]*種?\s*(?:種類株式|優先株式)\s*\)", pt0) \
+            and "普通株式" not in pt0 and not any("普通株式" in norm(" ".join(r)) for r in data_rows):
+        amounts = {"_": None}
+        notes.append("配当政策の表は普通株式以外の株式の配当だけ")
     # 配当政策の表に前期末の配当（期首から100日以内の決議）の行があるときは除く（当期の配当の行が別にあるとき）
     if amounts and len(data_rows) == len(amounts) > 1:
         fy_s = dt.date.fromisoformat(meta["annual"]["periodStart"])
@@ -1004,7 +1010,7 @@ def read_b(code, meta, ann, half):
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"株[主式]に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)|（注）|$)", flat)
+    m = re.search(r"株[主式]に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     m2 = re.search(r"株[主式]に対する特典[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
