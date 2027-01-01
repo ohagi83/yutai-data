@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—─━]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -372,7 +372,7 @@ def split_events_from_text(t):
     return out
 
 
-ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)")
+ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?(?:\(注|※)\s*([\d,、・]*)\s*\)?\s*([\d,、・]*)")  # 「(注)2」「(注2)」「※2」
 NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
 
 
@@ -446,7 +446,8 @@ def split_events_from_rows(sec, texts=()):
         mm = re.search(r"(?:\(注\)\s*|\s|^)%d\s*[.．)）]\s*" % n, notes_text) or \
             re.search(r"\(注\s*%d\s*\)\s*(?!\|)" % n, notes_text) or \
             re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック|発行済|譲渡|資本|第三者|無償|合併|会社)" % n, notes_text) or \
-            re.search(r"\(注\)\s*%d\s+" % n, notes_text)
+            re.search(r"\(注\)\s*%d\s+" % n, notes_text) or \
+            re.search(r"※\s*%d(?!\d)\s*" % n, notes_text)
         if mm:
             starts.append((mm.start(), mm.end(), n))
     starts.sort()
@@ -801,7 +802,8 @@ def read_a(code, meta, ann, half):
         for sent in ([] if hits else re.split(r"。", html_text(pol_html))):
             sent = norm(sent)
             if re.search(r"今期|当期|当事業年度|当連結会計年度", sent) and not re.search(r"次期|来期|中間|優先株|種類株式|記念|特別", sent):
-                hits += re.findall(r"1株(?:当たり|につき)\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent)
+                hits += re.findall(r"1株(?:当たり|につき)\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent) or \
+                    re.findall(r"配当(?:金|額)\s*(?:は|を)?\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent)  # 「当期の配当金につきましては、…配当金12円」
         if len({(a, b) for a, b in hits}) == 1:  # 同じ額が何度か書かれているのは1つとみる
             hits = hits[:1]
         if len(hits) == 1:
