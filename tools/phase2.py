@@ -658,6 +658,10 @@ def read_a(code, meta, ann, half):
             if r and label in r[0]:
                 vals = [c for c in r[1:] if c]
                 return " ".join(vals)
+        for r in rows:  # 1行に「項目 | 値 | 項目 | 値」と2組並んだ表
+            for j in range(2, len(r) - 1, 2):
+                if label in r[j] and not any(label in c for c in r[:j]):
+                    return r[j + 1]
         return None
 
     rd = row_value("剰余金の配当の基準日")
@@ -974,7 +978,7 @@ def read_b(code, meta, ann, half):
     def pay_from(t):
         pay = {}
         fy_end_ = fy_end + dt.timedelta(days=92) if AFTER_FY_RE.search(norm(t)) else fy_end  # 基準日を期末の後に移した会社
-        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
+        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|注\s*\d+\s*[.．]\s*剰余金の配当\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
             chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
             chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
             if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
