@@ -998,10 +998,14 @@ def read_b(code, meta, ann, half):
         k = sec.find("(注)")
         if k >= 0 and not ROW_RE.search(sec[:k]):
             notes_part = sec[k:]
-            for r in re.finditer(D + r"\s*\|", sec[:k]):
+            for r in re.finditer(D + r"\s*\|\s*([\d,△-]+)\s*\|\s*([\d,]+)\s*\|", sec[:k]):
                 d0 = dates_in(r.group(1))[0]
+                inc, bal = to_num(r.group(2)), to_num(r.group(3))
+                if inc is None or not bal or bal - inc <= 0:
+                    continue
+                cr = bal / (bal - inc)  # 行の増減数と残高から出した比率
                 for q in re.finditer(D, notes_part):
-                    if dates_in(q.group(1))[0] != d0:
+                    if dates_in(q.group(1))[0] != d0 or re.match(r"\s*(?:開催|の取締役会|の株主総会|取締役会|決議)", notes_part[q.end():q.end() + 10]):
                         continue
                     seg = re.split(r"。|\s\d{1,2}\s*[.．]?\s*(?=\d{4}年)|\(注\)", notes_part[q.start():q.start() + 200])[0]
                     if not re.search(r"分割|併合", seg):
@@ -1010,7 +1014,7 @@ def read_b(code, meta, ann, half):
                         mm2 = rx.search(seg)
                         if mm2:
                             a_, b_ = int(mm2.group(1).replace(",", "")), int(mm2.group(2).replace(",", ""))
-                            if a_ and b_ and a_ != b_:
+                            if a_ and b_ and a_ != b_ and abs(cr - b_ / a_) <= 0.02 * (b_ / a_):
                                 events.append({"effectiveDate": d0.isoformat(), "recordDate": None, "ratio": round(b_ / a_, 6)})
                             break
         # 注記が番号なしの「(注) 1株を5株にする株式分割によるもの」1つだけ：増減数と残高の比率が同じ行の日付を使う
