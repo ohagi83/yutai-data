@@ -215,6 +215,10 @@ def benefit_from_note(cell, full):
     return s[a.end():a.end() + (b.start() if b else 800)]
 
 
+# 「当事業年度末日後に到来した基準日に基づく当事業年度の期末配当」（期末の配当の基準日を事業年度末の後に移した会社）
+AFTER_FY_RE = re.compile(r"当事業年度末日?後に到来した基準日に基づく当事業年度の期末配当")
+
+
 def classify_benefit(text):
     t = re.sub(r"^[\s|]+", "", norm(text))
     if not t:
@@ -783,6 +787,8 @@ def read_a(code, meta, ann, half):
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
     blocks = ann["blocks"].get("NotesRegardingDividendTextBlock", []) or ann["blocks"].get("OtherDividendNotesTextBlock", [])
+    if any(AFTER_FY_RE.search(norm(html_text(b["html"]))) for b in blocks):  # 基準日を期末の後に移した会社
+        fy_end = fy_end + dt.timedelta(days=92)
     cur = [b for b in blocks if b["context"].startswith("CurrentYear")] or blocks
     for b in (cur[:1] if ann["blocks"].get("NotesRegardingDividendTextBlock") else cur):
         pending = None  # 縦に並んだ表（「基準日 | 日付」の次の行が「効力発生日 | 日付」）
@@ -943,6 +949,7 @@ def read_b(code, meta, ann, half):
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     def pay_from(t):
         pay = {}
+        fy_end_ = fy_end + dt.timedelta(days=92) if AFTER_FY_RE.search(norm(t)) else fy_end  # 基準日を期末の後に移した会社
         for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
             chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
             chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
@@ -955,7 +962,7 @@ def read_b(code, meta, ann, half):
                     rec, eff = first_date(r.group(1)), first_date(r.group(3))
                     if rec is None or eff is None:  # ありえない日付（2月30日など）
                         continue
-                    if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
+                    if fy_start <= rec <= fy_end_ and 0 < (eff - rec).days <= 200:
                         pay.setdefault(rec.month, eff.month)
                 continue
             for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?(?:\s*\(内訳\)[^|]{0,60})?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
@@ -969,13 +976,13 @@ def read_b(code, meta, ann, half):
                     rec, eff = eff, rec
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
-                if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
+                if fy_start <= rec <= fy_end_ and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
             for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*\|?\s*" + D, chunk):
                 rec, eff = first_date(r.group(1)), first_date(r.group(2))
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
-                if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
+                if fy_start <= rec <= fy_end_ and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
         return pay
     pay = pay_from(t)
