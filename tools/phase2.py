@@ -314,7 +314,7 @@ def split_events_from_text(t):
         # 分割の文の前に「(注)」があれば、その手前（配当の表など別の表）の「効力発生日」は見ない
         k0 = ctx.rfind("(注)", 0, m.start() - lo)
         k0 = k0 if k0 >= 0 else 0
-        e = re.compile(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D).search(ctx, k0) or re.compile(D + r"\s*を効力発生日").search(ctx, k0)
+        e = re.compile(r"(?<!支払請求権の)効力発生日\s*[:：|]?\s*" + D + r"(?!\s*\|?\s*(?:定時|臨時)?(?:株主総会|取締役会))").search(ctx, k0) or re.compile(D + r"\s*を効力発生日").search(ctx, k0)
         if not e:
             end = ctx.find("。", m.end() - lo)
             for c in re.finditer(D + r"\s*(?:付(?:け)?(?:で|にて|をもって)|をもって)", ctx[:end if end >= 0 else len(ctx)]):
@@ -335,7 +335,7 @@ def split_events_from_text(t):
     return out
 
 
-ROW_RE = re.compile(D + r"\s*\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)")
+ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?\(注\s*([\d,、・]*)\s*\)\s*([\d,、・]*)")
 NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
 
 
@@ -391,7 +391,9 @@ def split_events_from_rows(sec, texts=()):
             starts.append((mm.start(), mm.end(), n))
     starts.sort()
     for i, (s, e, n) in enumerate(starts):
-        notes[n] = notes_text[e:starts[i + 1][0] if i + 1 < len(starts) else len(notes_text)]
+        body = notes_text[e:starts[i + 1][0] if i + 1 < len(starts) else len(notes_text)]
+        nx = re.search(r"\s%d\s*[.．](?:(?!\d)|(?=\d{4}年))" % (n + 1), body)  # 行から参照されていない次の注記の手前まで
+        notes[n] = body[:nx.start()] if nx else body
     if len(refs) == 1 and refs[0] not in notes:
         notes[refs[0]] = notes_text
     out = []
@@ -406,6 +408,14 @@ def split_events_from_rows(sec, texts=()):
             own = [e for e in split_events_from_text(note) if e["effectiveDate"]]
             if own:
                 out += own
+                continue
+            if not any(rx.search(note) for rx in SPLIT_TEXT_RE) and not start:
+                # 注記に比率が無い（「株式分割により…増加」）：行の増減数と残高から比率を出す
+                c = re.match(r"\s*\|\s*(?:普通株式\s*)?([\d,]+)\s*\|\s*(?:普通株式\s*)?([\d,]+)\s*\|", sec[r.end():])
+                if c:
+                    inc, bal = to_num(c.group(1)), to_num(c.group(2))
+                    if inc and bal and bal - inc > 0 and bal / (bal - inc) >= 1.5 and abs(bal / (bal - inc) - round(bal / (bal - inc))) < 0.01:
+                        out.append({"effectiveDate": day.isoformat(), "recordDate": None, "ratio": float(round(bal / (bal - inc)))})
                 continue
             for rx in SPLIT_TEXT_RE:
                 mm = rx.search(note)
@@ -767,7 +777,7 @@ def read_a(code, meta, ann, half):
                     pay[pending.month] = ds[0].month
             pending = None  # 縦の表は「基準日」の行のすぐ次の行だけ
         if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
-            for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
+            for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*|[・･]\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
                 rec, eff = first_date(r.group(1)), first_date(r.group(2))
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
@@ -854,7 +864,7 @@ def read_b(code, meta, ann, half):
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"株主に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:\(注\)|（注）|$)", flat)
+    m = re.search(r"株主に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     m2 = re.search(r"株主に対する特典[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
@@ -899,7 +909,7 @@ def read_b(code, meta, ann, half):
                 continue
             if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                 pay.setdefault(rec.month, eff.month)
-        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*)?効力発生日\s*\|?\s*" + D, chunk):
+        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*\|?\s*" + D, chunk):
             rec, eff = first_date(r.group(1)), first_date(r.group(2))
             if rec is None or eff is None:  # ありえない日付（2月30日など）
                 continue
