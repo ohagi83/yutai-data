@@ -370,6 +370,23 @@ def resolve_range(start, end, ratio, texts):
             "unresolved": f"{start.isoformat()}〜{end.isoformat()}"}
 
 
+def unpack_rows(rows):
+    """推移の表で、1つのセルに何行分も詰めたもの（「2021年3月31日 2022年2月7日 … (注)」「△2,406,332 … 36,000,000」）を行に分ける。"""
+    out = []
+    for r in rows:
+        ds = list(re.finditer(D, norm(r[0]))) if r else []
+        if len(ds) >= 2 and len(r) >= 3:
+            inc = re.findall(r"[△-]?[\d,]+", norm(r[1]))
+            bal = re.findall(r"[\d,]+", norm(r[2]))
+            if len(inc) == len(ds) == len(bal):
+                tail = norm(r[0])[ds[-1].end():]
+                for i, d in enumerate(ds):
+                    out.append([d.group(0) + (tail if i == len(ds) - 1 else ""), inc[i], bal[i]] + list(r[3:]))
+                continue
+        out.append(r)
+    return out
+
+
 def split_events_from_rows(sec, texts=()):
     """推移の表の文：行の「(注)n」と注記 n の文を結び、注記に分割・併合と比率があれば行の日付を効力発生日にする。"""
     rows = list(ROW_RE.finditer(sec))
@@ -846,7 +863,7 @@ def read_a(code, meta, ann, half):
         if not doc:
             continue
         for b in doc["blocks"].get("ChangesInNumberOfIssuedSharesStatedCapitalEtcTextBlock", []):
-            for r in table_rows(b["html"]):
+            for r in unpack_rows(table_rows(b["html"])):
                 ds = dates_in(r[0]) if r else []
                 if not ds or len(r) < 3:
                     continue
