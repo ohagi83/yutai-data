@@ -797,8 +797,7 @@ def read_a(code, meta, ann, half):
         if len(hits) == 1:
             amounts["text"] = float(hits[0][0]) + (int(hits[0][1]) / 100 if hits[0][1] else 0)
             notes.append("配当政策に表が無く、文・箇条書きの当期の配当の額を使った")
-    if not amounts and not table_rows(pol_html) and re.search(r"参照", html_text(pol_html)) and not re.search(r"優先株|種類株式", html_text(pol_html)):
-        # 配当政策が連結財務諸表の注記を参照しているとき：注記の配当の表で、基準日が当期の行の1株当たり配当額
+    def notes_rows():  # 注記の配当の表で、基準日が当期の行の1株当たり配当額
         fy_s = dt.date.fromisoformat(meta["annual"]["periodStart"])
         fy_e = dt.date.fromisoformat(meta["annual"]["periodEnd"])
         got = {}
@@ -812,6 +811,12 @@ def read_a(code, meta, ann, half):
                         seg = x[max(0, r.start() - 60):r.start()]
                         if not re.search(r"優先\s*株|種類\s*株式", seg):
                             got[rec.isoformat()] = to_num(r.group(1))
+        return got
+    got = notes_rows()
+    if got and not re.search(r"優先株|種類株式", html_text(pol_html)):
+        res["rowsFromNotes"] = [got[k] for k in sorted(got) if got[k] is not None]  # process で年額と合うときだけ使う
+    if not amounts and not table_rows(pol_html) and re.search(r"参照", html_text(pol_html)) and not re.search(r"優先株|種類株式", html_text(pol_html)):
+        # 配当政策が連結財務諸表の注記を参照しているとき
         if got:
             amounts = {f"note{k}": v for k, v in got.items()}
             notes.append("配当政策が注記を参照していて、注記の配当の表の当期の基準日の行を使った")
@@ -1196,6 +1201,11 @@ def process(code, meta, raw=None):
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
         notes.append("配当政策の表に前期末の配当（期首から100日以内の決議）の行があり、除くと主要な経営指標の年額と一致")
+    nr = a.get("rowsFromNotes")
+    if nr and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] \
+            and abs(sum(nr) - a["annualPerShare"]) < 0.01:
+        a["dividendRows"], a["rowsSum"] = nr, round(sum(nr), 2)
+        notes.append("配当政策の表が当期の配当と合わず（前期の配当の行があり、当期の期末の行が無いなど）、注記の配当の表で基準日が当期の行を足すと主要な経営指標の年額と一致")
     if not adjusted and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] and len(a["dividendRows"]) >= 2:
         fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
         for s in a["splits"] or []:
