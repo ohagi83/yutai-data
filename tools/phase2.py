@@ -1010,7 +1010,7 @@ def read_b(code, meta, ann, half):
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"株[主式]に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
+    m = re.search(r"株[主式]に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\(普通株式\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     m2 = re.search(r"株[主式]に対する特典[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
