@@ -223,6 +223,12 @@ def classify_benefit(text):
     if NEG_RE.match(t) or NEG_RE.match(first):
         return "なし", ""
     if re.search(r"廃止", t):
+        # 注記の1つ（「(注)2.2026年4月1日以降、廃止します。」）が一部の制度の廃止で、その後ろに別の制度が書かれているもの
+        ab = list(re.finditer(r"\(注\)\s*\d+\s*[.．][^(|。]{0,40}廃止(?:します|いたします|しました|いたしました)?。?", t))
+        if len(ab) == 1 and len(re.findall(r"廃止", t)) == 1:
+            rest = re.split(r"\(注\)\s*\d+\s*[.．]", t[ab[0].end():])[0]
+            if BENEFIT_WORDS.search(rest) and re.search(r"株主に対して", rest):
+                return "あり", ""
         return "判断できない", "廃止の記載がある"
     if BENEFIT_WORDS.search(t):
         return "あり", ""
