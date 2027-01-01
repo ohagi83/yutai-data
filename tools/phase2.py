@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -772,7 +772,12 @@ def read_a(code, meta, ann, half):
         if len(tb) == len(data_rows):  # 表の合計が年額と合うときだけ使う（process で判断）
             res["rowsFromTable"] = [tb[k] for k in sorted(tb)]
     if not amounts and "優先株" in html_text(pol_html):
-        pass
+        # 表の行ごとに株式の種類（普通株式・A種優先株式）が書かれていれば、普通株式の行だけ読む
+        if data_rows and all(re.search(r"普通株式|優先\s*株|種類\s*株式", norm(" ".join(r))) for r in data_rows) \
+                and any("普通株式" in norm(" ".join(r)) for r in data_rows):
+            amounts = table_amounts()
+            if amounts:
+                notes.append("配当政策の表に優先株式の行があり、普通株式の行だけ読んだ")
     elif not amounts:  # タグが無いときは、配当政策の表を読む
         amounts = table_amounts()
     if not amounts and not table_rows(pol_html):  # 表が無いとき：今期の配当を述べた文が1つだけなら、その額
