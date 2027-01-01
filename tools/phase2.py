@@ -696,6 +696,10 @@ def read_a(code, meta, ann, half):
                     if (dates_in(r[0]) or dates_in(r[1]))[0] < fy_s + dt.timedelta(days=100)]
         if old_keys and len(old_keys) < len(keys):  # 除いた合計が年額と合うときだけ使う（process で判断）
             res["rowsWithoutOld"] = [amounts[k] for k in keys if k not in old_keys and amounts[k] is not None]
+    if not table_rows(pol_html):  # 「中間配当と合わせて当期の1株当たりの配当は年140円」：年の合計の文（process で使うか決める）
+        yr = set(re.findall(r"(?:今期|当期|当事業年度|当連結会計年度)の1株当たり(?:の)?(?:年間)?配当(?:金|額)?(?:は|につきましては)[、,]?\s*(?:年間?)?\s*(\d+(?:\.\d+)?)円", norm(html_text(pol_html))))
+        if len(yr) == 1:
+            res["yearFromText"] = float(yr.pop())
     if not amounts and "優先株" in html_text(pol_html):
         notes.append("配当政策の表に優先株式の配当があり、表から普通株式の配当を決められない")
     def table_amounts():  # 配当政策の表（決議年月日｜総額｜1株当たり配当額）の列を読む
@@ -824,7 +828,7 @@ def read_a(code, meta, ann, half):
                     pay[pending.month] = ds[0].month
             pending = None  # 縦の表は「基準日」の行のすぐ次の行だけ
         if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
-            for r in re.finditer(r"基準日\s*" + D + r"\s*(?:\(?[\dイロハニホヘト]\)?\s*|[・･]\s*)?効力発生日\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
+            for r in re.finditer(r"基準日\s*[・･.…]*\s*\|?\s*" + D + r"\s*\|?\s*(?:\(?[\dイロハニホヘト]\)?\s*|[・･]\s*)?効力発生日\s*[・･.…]*\s*\|?\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
                 rec, eff = first_date(r.group(1)), first_date(r.group(2))
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
@@ -978,7 +982,7 @@ def read_b(code, meta, ann, half):
                     continue
                 if fy_start <= rec <= fy_end_ and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
-            for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*\|?\s*" + D, chunk):
+            for r in re.finditer(r"基準日\s*[・･.…]*\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*[・･.…]*\s*\|?\s*" + D, chunk):
                 rec, eff = first_date(r.group(1)), first_date(r.group(2))
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
@@ -1114,6 +1118,11 @@ def process(code, meta, raw=None):
     if tb and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(tb) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = tb, round(sum(tb), 2)
         notes.append("配当政策の表のタグが表と合わず（一部の行にしか無い、または銭が落ちている）、表の列を読むと主要な経営指標の年額と一致")
+    yt = a.get("yearFromText")
+    if yt is not None and a["annualPerShare"] is not None and a["interimPerShare"] and len(a["dividendRows"]) == 1 \
+            and abs(yt - a["annualPerShare"]) < 0.01 and abs(a["interimPerShare"] + a["rowsSum"] - yt) < 0.01:
+        a["dividendRows"], a["rowsSum"] = [a["interimPerShare"], a["dividendRows"][0]], round(yt, 2)
+        notes.append("配当政策のタグが期末の配当だけで、文に「中間配当と合わせて当期の1株当たりの配当は年N円」とあり、中間配当と足すと主要な経営指標の年額と一致")
     alt = a.get("rowsWithoutOld")
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
