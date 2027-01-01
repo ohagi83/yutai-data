@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -257,7 +257,7 @@ def months_and_day(pairs):
 SPLIT_TEXT_RE = [
     re.compile(r"(\d+)株につき[、,]?\s*(?:当社)?(?:普通株式)?\s*(\d+)株"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
-    re.compile(r"(\d+)株を[、,]?\s*(\d+)株と?する(?:株式)?(?:分割|併合)"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株と?する(?:株式の?)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株にする(?:株式)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株の割合(?:をもって|で|にて)?[^。]{0,10}(?:分割|併合)"),
     re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
@@ -877,7 +877,11 @@ def read_a(code, meta, ann, half):
                     events.append(resolve_range(dates_in(rg.group(1))[0], dates_in(rg.group(2))[0], ratio,
                                                 (ann["text"], (half or {}).get("text"))))
                 else:
-                    events.append({"effectiveDate": ds[0].isoformat(), "recordDate": None, "ratio": ratio})
+                    # 注記に同じ比率の分割の日付があれば、行の日付（期末など）ではなくそれを使う
+                    ntx = " ".join(segs) if refs and segs else btxt
+                    own = {e["effectiveDate"] for e in split_events_from_text(ntx) if e["effectiveDate"] and abs(e["ratio"] - ratio) < 1e-6}
+                    day = own.pop() if len(own) == 1 else ds[0].isoformat()
+                    events.append({"effectiveDate": day, "recordDate": None, "ratio": ratio})
             # 推移の表の注記の文に、日付つきで書かれた分割・併合（表の行に出ないもの）
             events += split_events_from_text(re.split(r"\(注\)", html_text(b["html"]), maxsplit=1)[-1]) if "(注)" in norm(html_text(b["html"])) else []
         for tag in A_TEXTBLOCKS[5:]:
@@ -911,7 +915,7 @@ def read_b(code, meta, ann, half):
     res = {}
     ops = section(t, r"株式事務の概要\s*】", r"第\s*7\s*【|提出会社の参考情報")
     flat = norm(ops.replace("\n", " "))
-    m = re.search(r"剰余金の配当の基準日\s*(?:\(注\s*\d*\)\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
+    m = re.search(r"剰余金の配当の基準日\s*(?:\(注\s*\d*\)\s*\d*\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
@@ -990,6 +994,25 @@ def read_b(code, meta, ann, half):
                 ratio = bal / (bal - inc)
                 ratio = float(round(ratio)) if ratio >= 1.5 else round(1 / round(1 / ratio), 6)
                 events.append({"effectiveDate": dates_in(r.group(1))[0].isoformat(), "recordDate": None, "ratio": ratio})
+        # 行に(注)の印が無く、注記が行の日付を挙げて「2024年4月1日の…増加は、株式分割(1:2)による」と書くもの
+        k = sec.find("(注)")
+        if k >= 0 and not ROW_RE.search(sec[:k]):
+            notes_part = sec[k:]
+            for r in re.finditer(D + r"\s*\|", sec[:k]):
+                d0 = dates_in(r.group(1))[0]
+                for q in re.finditer(D, notes_part):
+                    if dates_in(q.group(1))[0] != d0:
+                        continue
+                    seg = re.split(r"。|\s\d{1,2}\s*[.．]?\s*(?=\d{4}年)|\(注\)", notes_part[q.start():q.start() + 200])[0]
+                    if not re.search(r"分割|併合", seg):
+                        continue
+                    for rx in SPLIT_TEXT_RE:
+                        mm2 = rx.search(seg)
+                        if mm2:
+                            a_, b_ = int(mm2.group(1).replace(",", "")), int(mm2.group(2).replace(",", ""))
+                            if a_ and b_ and a_ != b_:
+                                events.append({"effectiveDate": d0.isoformat(), "recordDate": None, "ratio": round(b_ / a_, 6)})
+                            break
         # 注記が番号なしの「(注) 1株を5株にする株式分割によるもの」1つだけ：増減数と残高の比率が同じ行の日付を使う
         nm = re.search(r"\(注\)\s*(?!\d)([^|]*?(?:分割|併合)[^|]*)", sec)
         if nm and not re.search(r"\(注\)\s*\d|\(注\s*\d", sec):
@@ -1010,7 +1033,8 @@ def read_b(code, meta, ann, half):
 
     ind = ann["inline"].get("NumberOfShareholdersIndividualsAndOthers", [])
     ind = [f for f in ind if f["context"].startswith("CurrentYearInstant")]
-    res["individuals"] = int(to_num(ind[0]["value"])) if ind and to_num(ind[0]["value"]) is not None else None
+    res["individuals"] = int(to_num(ind[0]["value"])) if ind and to_num(ind[0]["value"]) is not None \
+        and not re.match(r"\s*[-－―‐]", norm(ind[0]["value"])) else None  # 「－」（記載なし）
     return res
 
 
@@ -1098,6 +1122,9 @@ def process(code, meta, raw=None):
         pass
     elif adjusted:
         notes.append(f"期中の分割（{adjusted[0]['effectiveDate']} 1→{adjusted[0]['ratio']:g}）の前の配当を分割後に直すと、主要な経営指標の年額と一致")
+    elif a["annualPerShare"] is None and a["rowsSum"] is not None and any(
+            meta["annual"]["periodStart"] <= (s.get("effectiveDate") or s.get("recordDate") or "") <= meta["annual"]["periodEnd"] for s in a["splits"] or []):
+        notes.append("主要な経営指標の当期の1株当たり配当額が無い（期中の分割で、分割前と分割後の配当を足せない）。年額は入れない")
     elif a["annualPerShare"] != a["rowsSum"] and not (not a["annualPerShare"] and not a["rowsSum"]):  # 0.00 と配当なしは同じ
         mism.append({"field": "annualPerShare", "label": "配当の年額",
                      "place": "A：主要な経営指標等の推移「1株当たり配当額」／B：配当政策「当事業年度に係る剰余金の配当」の合計",
