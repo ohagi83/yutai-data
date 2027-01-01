@@ -308,6 +308,10 @@ def split_events_from_text(t):
             subj = re.search(r"([^\s、。|()]{2,30})は[、,]", prefix)
             if re.search(r"株式会社|\(以下|同社|当該会社", prefix) or (subj and subj.group(1) not in ("当社", "当社グループ")):
                 continue
+        # 子会社など他社の分割の説明（「同社普通株式の投資単位を…」）：分割の語の前後に「同社」があり「当社」が無い
+        near = t[max(0, m.start() - 300):m.end() + 200]
+        if re.search(r"同社(?:普通)?株式|同社は", near) and not re.search(r"当社(?:普通)?株式|当社は", near):
+            continue
         ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])|(?<=\d) (?=株に?つき)", "", t[lo:m.end() + 1500])
         # 推移の表の注記の中なら、次の注記（「 12.」「(注)12」）の手前まで
         nx = re.search(r"\s1?\d\s*[.．](?![\d])\S|\(注\s*\d+\s*\)", ctx[m.end() - lo:])
@@ -1029,7 +1033,7 @@ def read_b(code, meta, ann, half):
     def pay_from(t):
         pay = {}
         fy_end_ = fy_end + dt.timedelta(days=92) if AFTER_FY_RE.search(norm(t)) else fy_end  # 基準日を期末の後に移した会社
-        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|注\s*\d+\s*[.．]\s*剰余金の配当\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
+        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|株主への配当実績|\d+\s*[.．]\s*配当金\s|注\s*\d+\s*[.．]\s*剰余金の配当\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
             chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
             chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
             if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
