@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -634,7 +634,7 @@ def read_a(code, meta, ann, half):
     for i, r in enumerate(rows):  # 基準日が次の行に続いている表（「9月30日」の次の行が「3月31日」だけ）
         if r and "剰余金の配当の基準日" in r[0]:
             for r2 in rows[i + 1:]:
-                if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*\d{1,2}月\s*\d{1,2}日\s*", norm(" ".join(r2))):
+                if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*\d{1,2}月\s*\d{1,2}日\s*(?:\([^)]{1,10}\))?\s*", norm(" ".join(r2))):
                     rd = (rd or "") + " " + norm(" ".join(r2))
                 else:
                     break
@@ -669,11 +669,12 @@ def read_a(code, meta, ann, half):
     pol_html = "".join(b["html"] for b in ann["blocks"].get("DividendPolicyTextBlock", [])[:1])
     # 配当政策の表に株式の種類の列があるとき、普通株式以外（種類株式・優先株式）の行は除く
     data_rows = [r for r in table_rows(pol_html) if r and any(dates_in(c) for c in r[:2])]
-    if amounts and any(re.search(r"優先\s*株|種類\s*株式", " ".join(r)) for r in data_rows) and len(data_rows) == len(amounts):
+    if amounts and any(re.search(r"優先\s*株|種類\s*株式|普通株式\s+[-－―‐]", norm(" ".join(r))) for r in data_rows) and len(data_rows) == len(amounts):
         keys = sorted(amounts)
         for k, r in zip(keys, data_rows):
-            if re.search(r"優先\s*株|種類\s*株式", " ".join(r)) and "普通株式" not in " ".join(r):
-                del amounts[k]
+            j = norm(" ".join(r))
+            if re.search(r"普通株式\s+[-－―‐]", j) or (re.search(r"優先\s*株|種類\s*株式", j) and "普通株式" not in j):
+                del amounts[k]  # 普通株式の欄が「-」の行も普通株式の配当ではない
         if not amounts:
             amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
             notes.append("配当政策の表は普通株式以外の株式の配当だけ")
@@ -1050,6 +1051,15 @@ def process(code, meta, raw=None):
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
         notes.append("配当政策の表に前期末の配当（期首から100日以内の決議）の行があり、除くと主要な経営指標の年額と一致")
+    if not adjusted and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] and len(a["dividendRows"]) >= 2:
+        fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
+        for s in a["splits"] or []:
+            eff = s.get("effectiveDate") or s.get("recordDate")
+            rows_ = a["dividendRows"]
+            if eff and fy_s <= eff <= fy_e and s["ratio"] > 1 and abs(sum(rows_[:-1]) * s["ratio"] + rows_[-1] - a["annualPerShare"]) < 0.02 * s["ratio"] * len(rows_):
+                notes.append(f"配当政策の表は期中の分割（{eff} 1→{s['ratio']:g}）の後の基準で、分割前の配当を分割前の額に戻すと主要な経営指標の年額と一致")
+                adjusted = "pre"
+                break
     if not adjusted and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"]:
         fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
         for s in a["splits"] or []:
