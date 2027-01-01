@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主に対し[^|]{0,200}付与|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主に対し[^|]{0,200}付与|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -595,7 +595,7 @@ def parse_zip(body):
             blocks.setdefault(tag, []).append({"context": m.group(1), "html": html.unescape(m.group(2))})
     # IFRS など jpcrp 以外の配当の注記（例：jpigp_cor の配当金の注記）
     # （資本の注記の中に配当の表があるものも：配当と効力発生日の両方が出てくるテキストブロック）
-    for m in re.finditer(r'<((?:jp\w+_cor|ifrs-full):\w*TextBlock) contextRef="([^"]+)"[^>]*>(.*?)</\1>', xbrl, re.S):
+    for m in re.finditer(r'<([\w.-]+:\w*TextBlock) contextRef="([^"]+)"[^>]*>(.*?)</\1>', xbrl, re.S):
         body_ = html.unescape(m.group(3))
         if m.group(1).startswith("jpcrp_cor:"):
             continue
@@ -912,7 +912,7 @@ def read_b(code, meta, ann, half):
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
     pay = {}
-    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額", t):
+    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
         chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
         chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
         if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
