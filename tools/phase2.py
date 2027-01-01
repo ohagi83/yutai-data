@@ -441,7 +441,7 @@ def split_events_from_rows(sec, texts=()):
     for n in refs:
         mm = re.search(r"(?:\(注\)\s*|\s|^)%d\s*[.．)）]\s*" % n, notes_text) or \
             re.search(r"\(注\s*%d\s*\)\s*(?!\|)" % n, notes_text) or \
-            re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック)" % n, notes_text) or \
+            re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック|発行済|譲渡|資本|第三者|無償|合併|会社)" % n, notes_text) or \
             re.search(r"\(注\)\s*%d\s+" % n, notes_text)
         if mm:
             starts.append((mm.start(), mm.end(), n))
