@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—─━]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -983,6 +983,11 @@ def read_a(code, meta, ann, half):
                     continue
                 elif not re.search(r"分\s?割|併\s?合", btxt):
                     continue
+                if not refs:  # 行に注記の印が無い：注記にその日付の文があり、それが増資（有償・第三者割当）で分割・併合でなければ除く
+                    d0 = ds[0]
+                    dm = re.search(r"%d年\s*%d月\s*%d日[^。]{0,120}" % (d0.year, d0.month, d0.day), btxt[max(btxt.find("(注)"), 0):])
+                    if dm and re.search(r"有償|第三者割当|増資", dm.group(0)) and not re.search(r"分\s?割|併\s?合", dm.group(0)):
+                        continue
                 rg = RANGE_RE.search(norm(r[0]))
                 if rg:  # 期間の行：日付は文から探す
                     events.append(resolve_range(dates_in(rg.group(1))[0], dates_in(rg.group(2))[0], ratio,
@@ -1152,6 +1157,7 @@ def read_b(code, meta, ann, half):
 
     ind = ann["inline"].get("NumberOfShareholdersIndividualsAndOthers", [])
     ind = [f for f in ind if f["context"].startswith("CurrentYearInstant")]
+    ind = [f for f in ind if not re.match(r"\s*[-－―‐]", norm(f["value"]))] or ind  # 普通出資の表が「-」で、上場している優先出資の表に数があるもの
     res["individuals"] = int(to_num(ind[0]["value"])) if ind and to_num(ind[0]["value"]) is not None \
         and not re.match(r"\s*[-－―‐]", norm(ind[0]["value"])) else None  # 「－」（記載なし）
     return res
