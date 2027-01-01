@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り)ません|該当(?:は)?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -386,7 +386,10 @@ def split_events_from_rows(sec, texts=()):
                 if mm:
                     a, b = int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))
                     if a and b and a != b:
-                        return [{"effectiveDate": dates_in(dated[0].group(1))[0].isoformat(), "recordDate": None, "ratio": round(b / a, 6)}]
+                        # 注記の「2026年10月1日付で…1株を5株に分割」の日付（「株式分割」の語が無く文からは拾えないもの）
+                        fu = {dates_in(q.group(1))[0] for q in re.finditer(D + r"\s*付(?:け)?(?:で|にて|をもって)", note[:mm.end()])}
+                        day = fu.pop() if len(fu) == 1 else dates_in(dated[0].group(1))[0]
+                        return [{"effectiveDate": day.isoformat(), "recordDate": None, "ratio": round(b / a, 6)}]
         return []
     tail = sec[rows[-1].end():]
     k = tail.find("(注)")
