@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主に対し[^|]{0,200}付与|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -720,8 +720,10 @@ def read_a(code, meta, ann, half):
                 hits = []
         for sent in ([] if hits else re.split(r"。", html_text(pol_html))):
             sent = norm(sent)
-            if re.search(r"今期|当期|当事業年度", sent) and not re.search(r"次期|来期|中間|優先株|種類株式|記念|特別", sent):
+            if re.search(r"今期|当期|当事業年度|当連結会計年度", sent) and not re.search(r"次期|来期|中間|優先株|種類株式|記念|特別", sent):
                 hits += re.findall(r"1株(?:当たり|につき)\s*(\d+(?:\.\d+)?)円(?:\s*(\d{2})銭)?", sent)
+        if len({(a, b) for a, b in hits}) == 1:  # 同じ額が何度か書かれているのは1つとみる
+            hits = hits[:1]
         if len(hits) == 1:
             amounts["text"] = float(hits[0][0]) + (int(hits[0][1]) / 100 if hits[0][1] else 0)
             notes.append("配当政策に表が無く、文・箇条書きの当期の配当の額を使った")
