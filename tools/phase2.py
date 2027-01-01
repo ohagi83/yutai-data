@@ -259,6 +259,7 @@ SPLIT_TEXT_RE = [
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株に(?:株式)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株と?する(?:株式)?(?:分割|併合)"),
     re.compile(r"(\d+)株を[、,]?\s*(\d+)株にする(?:株式)?(?:分割|併合)"),
+    re.compile(r"(\d+)株を[、,]?\s*(\d+)株の割合(?:をもって|で|にて)?[^。]{0,10}(?:分割|併合)"),
     re.compile(r"(?:分割|併合)\s*\(\s*(\d+)株を\s*(\d+)株\s*\)"),
     re.compile(r"(?:分割|併合)\s*\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)"),
     re.compile(r"\(\s*([\d,]+)\s*[:：対]\s*([\d,]+)\s*\)\s*の?(?:株式)?(?:分割|併合)"),
@@ -685,8 +686,8 @@ def read_a(code, meta, ann, half):
             res["rowsWithoutOld"] = [amounts[k] for k in keys if k not in old_keys and amounts[k] is not None]
     if not amounts and "優先株" in html_text(pol_html):
         notes.append("配当政策の表に優先株式の配当があり、表から普通株式の配当を決められない")
-    elif not amounts:  # タグが無いときは、配当政策の表（決議年月日｜総額｜1株当たり配当額）を読む
-        col = None
+    def table_amounts():  # 配当政策の表（決議年月日｜総額｜1株当たり配当額）の列を読む
+        out, col = {}, None
         for b in ann["blocks"].get("DividendPolicyTextBlock", [])[:1]:
             for i, r in enumerate(table_rows(b["html"])):
                 hit = [j for j, c in enumerate(r) if re.search(r"1株(?:当たり|あたり)", norm(c))]
@@ -694,9 +695,21 @@ def read_a(code, meta, ann, half):
                     col = len(r) - 1 - hit[0]
                 elif col is not None and r and dates_in(r[0]) and len(r) > col \
                         and not re.search(r"優先\s*株|種類\s*株式", " ".join(r)):
-                    v = to_num(r[len(r) - 1 - col])
+                    cell = norm(r[len(r) - 1 - col])
+                    v = to_num(cell)
+                    sen = re.search(r"円\s*(\d{1,2})\s*銭", cell)
                     if v is not None:
-                        amounts[f"row{i:03d}"] = v
+                        out[f"row{i:03d}"] = v + (int(sen.group(1)) / 100 if sen and "." not in cell else 0)
+        return out
+    if amounts and "_" not in amounts and 0 < len(amounts) < len(data_rows) \
+            and not any(re.search(r"優先\s*株|種類\s*株式", " ".join(r)) for r in data_rows):
+        tb = table_amounts()  # タグが表の行より少ない（一部の行にしかタグが無い）
+        if len(tb) == len(data_rows):  # 表の合計が年額と合うときだけ使う（process で判断）
+            res["rowsFromTable"] = [tb[k] for k in sorted(tb)]
+    if not amounts and "優先株" in html_text(pol_html):
+        pass
+    elif not amounts:  # タグが無いときは、配当政策の表を読む
+        amounts = table_amounts()
     if not amounts and not table_rows(pol_html):  # 表が無いとき：今期の配当を述べた文が1つだけなら、その額
         hits = []
         pt = norm(html_text(pol_html))
@@ -712,6 +725,24 @@ def read_a(code, meta, ann, half):
         if len(hits) == 1:
             amounts["text"] = float(hits[0][0]) + (int(hits[0][1]) / 100 if hits[0][1] else 0)
             notes.append("配当政策に表が無く、文・箇条書きの当期の配当の額を使った")
+    if not amounts and not table_rows(pol_html) and re.search(r"参照", html_text(pol_html)) and not re.search(r"優先株|種類株式", html_text(pol_html)):
+        # 配当政策が連結財務諸表の注記を参照しているとき：注記の配当の表で、基準日が当期の行の1株当たり配当額
+        fy_s = dt.date.fromisoformat(meta["annual"]["periodStart"])
+        fy_e = dt.date.fromisoformat(meta["annual"]["periodEnd"])
+        got = {}
+        for tag in ("NotesRegardingDividendTextBlock", "OtherDividendNotesTextBlock"):
+            for b in ann["blocks"].get(tag, []):
+                x = norm(html_text(b["html"]).replace("\n", " "))
+                x = re.sub(r"\s*\|\s*", "|", re.sub(r"(?:\s*\|\s*)+", "|", x))
+                for r in re.finditer(r"\|[\d,]+\|([\d,]+(?:\.\d+)?)\s*(?:円)?\|" + D + r"\|" + D, x):
+                    rec, eff = first_date(r.group(2)), first_date(r.group(3))
+                    if rec and eff and fy_s <= rec <= fy_e and 0 < (eff - rec).days <= 200:
+                        seg = x[max(0, r.start() - 60):r.start()]
+                        if not re.search(r"優先\s*株|種類\s*株式", seg):
+                            got[rec.isoformat()] = to_num(r.group(1))
+        if got:
+            amounts = {f"note{k}": v for k, v in got.items()}
+            notes.append("配当政策が注記を参照していて、注記の配当の表の当期の基準日の行を使った")
     res["dividendRows"] = [amounts[k] for k in sorted(amounts) if amounts[k] is not None]
     res["rowsSum"] = round(sum(res["dividendRows"]), 2) if res["dividendRows"] else None
     # 年額は「主要な経営指標等の推移」の1株当たり配当額（当事業年度）
@@ -1008,6 +1039,10 @@ def process(code, meta, raw=None):
                 cand = round(sum(rows_[:-1]) / s["ratio"] + rows_[-1], 2)
                 if abs(cand - a["annualPerShare"]) < 0.01:
                     adjusted = (s, cand)
+    tb = a.get("rowsFromTable")
+    if tb and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(tb) - a["annualPerShare"]) < 0.01:
+        a["dividendRows"], a["rowsSum"] = tb, round(sum(tb), 2)
+        notes.append("配当政策の表の一部の行にしかタグが無く、表の列を読むと主要な経営指標の年額と一致")
     alt = a.get("rowsWithoutOld")
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
