@@ -204,14 +204,17 @@ def benefit_from_note(cell, full):
     if not m:
         return cell
     n = int(m.group(1) or m.group(2) or m.group(3))
-    k = full.find("(注)", max(full.find("株主に対する特典"), full.find("株式に対する特典")) + 8)
+    lab = max(full.find("株主に対する特典"), full.find("株式に対する特典"))
+    if lab < 0:
+        lab = full.find("株主優待制度")  # 欄の名前が「株主優待制度」のとき
+    k = full.find("(注)", lab + 8)
     if k < 0:
         return cell
     s = full[k:]
-    a = re.search(r"(?:\(注\)\s*|\s)%d\s*[.．]|\(注\s*%d\s*\)" % (n, n), s)
+    a = re.search(r"(?:\(注\)\s*|\s)%d\s*[.．]|\(注\s*%d\s*\)|\s%d\s+(?=株主|当社|優待)" % (n, n, n), s)
     if not a:
         return cell
-    b = re.search(r"\s%d\s*[.．]|\(注\s*%d\s*\)" % (n + 1, n + 1), s[a.end():])
+    b = re.search(r"\s%d\s*[.．]|\(注\s*%d\s*\)|\s%d\s+(?=当会社|当社|株主|単元|特別口座)" % (n + 1, n + 1, n + 1), s[a.end():])
     return s[a.end():a.end() + (b.start() if b else 800)]
 
 
@@ -372,7 +375,7 @@ def split_events_from_text(t):
     return out
 
 
-ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?(?:\(注|※)\s*([\d,、・]*)\s*\)?\s*([\d,、・]*)")  # 「(注)2」「(注2)」「※2」
+ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?(?:\(注|※|注(?=\s*\d))\s*([\d,、・]*)\s*\)?\s*([\d,、・]*)")  # 「(注)2」「(注2)」「※2」
 NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
 
 
@@ -707,7 +710,7 @@ def read_a(code, meta, ann, half):
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
     benefit = None
     for i, r in enumerate(rows):
-        if r and re.search(r"株[主式]に対する特典", r[0]):
+        if r and re.search(r"株[主式]に対する特典|^\s*株主優待制度\s*$", r[0]):
             parts = [c for c in r[1:] if c]
             for r2, tid in zip(rows[i + 1:], tids[i + 1:]):  # 特典の欄が複数行になっているとき（同じ表の中だけ）
                 if tid != tids[i] or (r2 and re.match(r"\(注\)|（注）", r2[0])):
@@ -1016,9 +1019,9 @@ def read_b(code, meta, ann, half):
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"株[主式]に対する特典\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\(普通株式\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
+    m = re.search(r"(?:株[主式]に対する特典|株主優待制度)\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\(普通株式\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
-    m2 = re.search(r"株[主式]に対する特典[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
+    m2 = re.search(r"(?:株[主式]に対する特典|株主優待制度)[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
         benefit = benefit_from_note(m2.group(1), flat)
     res["benefit"], _ = classify_benefit(benefit)
