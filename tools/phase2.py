@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—─━]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主様?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:様|さま)?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -211,7 +211,7 @@ def benefit_from_note(cell, full):
     if k < 0:
         return cell
     s = full[k:]
-    a = re.search(r"(?:\(注\)\s*|\s)%d\s*[.．]|\(注\s*%d\s*\)|\s%d\s+(?=株主|当社|優待)" % (n, n, n), s)
+    a = re.search(r"(?:\(注\)\s*|\s)%d\s*[.．]|\(注\s*%d\s*\)|\s%d\s+(?=株主|当社|優待|\d{1,2}月)" % (n, n, n), s)
     if not a:
         return cell
     b = re.search(r"\s%d\s*[.．]|\(注\s*%d\s*\)|\s%d\s+(?=当会社|当社|株主|単元|特別口座)" % (n + 1, n + 1, n + 1), s[a.end():])
@@ -690,7 +690,7 @@ def read_a(code, meta, ann, half):
 
     def row_value(label):
         for r in rows:
-            if r and label in r[0]:
+            if r and label in re.sub(r"\s", "", r[0]):  # 「剰余金の配当の 基準日」のように空白が入った項目名も
                 vals = [c for c in r[1:] if c]
                 return " ".join(vals)
         for r in rows:  # 1行に「項目 | 値 | 項目 | 値」と2組並んだ表
@@ -701,7 +701,7 @@ def read_a(code, meta, ann, half):
 
     rd = row_value("剰余金の配当の基準日")
     for i, r in enumerate(rows):  # 基準日が次の行に続いている表（「9月30日」の次の行が「3月31日」だけ）
-        if r and "剰余金の配当の基準日" in r[0]:
+        if r and "剰余金の配当の基準日" in re.sub(r"\s", "", r[0]):
             for r2 in rows[i + 1:]:
                 if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*\d{1,2}月\s*\d{1,2}日\s*(?:\([^)]{1,10}\))?\s*", norm(" ".join(r2))):
                     rd = (rd or "") + " " + norm(" ".join(r2))
@@ -1031,11 +1031,11 @@ def read_b(code, meta, ann, half):
     res = {}
     ops = section(t, r"株式事務の概要\s*】", r"第\s*7\s*【|提出会社の参考情報")
     flat = norm(ops.replace("\n", " "))
-    m = re.search(r"剰余金の配当の基準日\s*(?:\(注\s*\d*\)\s*\d*\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
+    m = re.search(r"剰余金の\s*配当の\s*基準日\s*(?:\(注\s*\d*\)\s*\d*\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"(?:株[主式]に対する特典|株主優待制度)\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\(普通株式\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
+    m = re.search(r"(?:株[主式]に対する特典|株主優待制度)\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\((?:普通株式|株主優待制度)\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     m2 = re.search(r"(?:株[主式]に対する特典|株主優待制度)[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
@@ -1057,7 +1057,7 @@ def read_b(code, meta, ann, half):
     def pay_from(t):
         pay = {}
         fy_end_ = fy_end + dt.timedelta(days=92) if AFTER_FY_RE.search(norm(t)) else fy_end  # 基準日を期末の後に移した会社
-        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|株主への配当実績|\d+\s*[.．]\s*配当金\s|注\s*\d+\s*[.．]\s*剰余金の配当\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
+        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|株主への配当実績|\d+\s*[.．]\s*配当金?\s|注\s*\d+\s*[.．]\s*剰余金の配当\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
             chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
             chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
             if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
