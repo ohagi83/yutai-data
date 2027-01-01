@@ -194,7 +194,7 @@ def ex_date(record_date):
     return d
 
 
-NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
+NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
 BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
@@ -835,10 +835,13 @@ def read_a(code, meta, ann, half):
                 if inc is None or bal is None or bal - inc <= 0:
                     continue
                 ratio = bal / (bal - inc)
+                raw_ratio = ratio
                 if ratio >= 1.5 and abs(ratio - round(ratio)) < 0.01:
                     ratio = float(round(ratio))
                 elif 0 < ratio < 0.75 and abs(1 / ratio - round(1 / ratio)) < 0.01:
                     ratio = round(1 / round(1 / ratio), 6)
+                elif ratio >= 1.5:
+                    ratio = None  # 同じ行に新株予約権の行使などが混ざっている：注記の比率と2%以内なら注記の比率
                 else:
                     continue
                 btxt = norm(html_text(b["html"]))
@@ -854,6 +857,19 @@ def read_a(code, meta, ann, half):
                             segs.append(ntxt[mm.end():mm.end() + nx.start() if nx else len(ntxt)])
                     if segs and not any(re.search(r"分\s?割|併\s?合", s_) for s_ in segs):
                         continue  # 注記が分割・併合でない（第三者割当・新株予約権の行使など）
+                    if ratio is None:
+                        for s_ in segs:
+                            for rx in SPLIT_TEXT_RE:
+                                q = rx.search(s_)
+                                if q:
+                                    nr = int(q.group(2).replace(",", "")) / int(q.group(1).replace(",", ""))
+                                    if nr > 1 and abs(raw_ratio - nr) / nr < 0.02:
+                                        ratio = float(round(nr, 6))
+                                    break
+                            if ratio:
+                                break
+                if ratio is None:
+                    continue
                 elif not re.search(r"分\s?割|併\s?合", btxt):
                     continue
                 rg = RANGE_RE.search(norm(r[0]))
@@ -915,42 +931,49 @@ def read_b(code, meta, ann, half):
 
     fy_start = dt.date.fromisoformat(meta["annual"]["periodStart"])
     fy_end = dt.date.fromisoformat(meta["annual"]["periodEnd"])
-    pay = {}
-    for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
-        chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
-        chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
-        if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
-            continue
-        # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
-        mid = re.search(r"基準日\s*\|\s*(?:決議日|決議年月日)\s*\|\s*効力発生日", chunk)
-        if mid:  # 「基準日 | 決議日 | 効力発生日」の順の表
-            for r in re.finditer(r"\|\s*" + D + r"\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
-                rec, eff = first_date(r.group(1)), first_date(r.group(3))
+    def pay_from(t):
+        pay = {}
+        for mm in re.finditer(r"配当に関する事項|配当金の?支払額|\d+\s*[.．]\s*配当金\s|配当の総額(?:及び|および)1株当たり配当額|\|\s*配当(?=(?:\s*\|)+\s*決議)", t):
+            chunk = re.sub(r"\|\s*(?:百万円|千円|円)\s*(?=\|)", "|", norm(t[mm.end():mm.end() + 4000].replace("\n", " ")))
+            chunk = re.sub(r"\|(?:\s*\|)+", "|", chunk)
+            if "効力発生日" not in chunk[:2000]:  # キャッシュ・フロー計算書の「配当金の支払額」など
+                continue
+            # 表の行：… | 1株当たり配当額 | 基準日 | 効力発生日 |
+            mid = re.search(r"基準日\s*\|\s*(?:決議日|決議年月日)\s*\|\s*効力発生日", chunk)
+            if mid:  # 「基準日 | 決議日 | 効力発生日」の順の表
+                for r in re.finditer(r"\|\s*" + D + r"\s*\|\s*" + D + r"\s*\|\s*" + D, chunk):
+                    rec, eff = first_date(r.group(1)), first_date(r.group(3))
+                    if rec is None or eff is None:  # ありえない日付（2月30日など）
+                        continue
+                    if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
+                        pay.setdefault(rec.month, eff.month)
+                continue
+            for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?(?:\s*\(内訳\)[^|]{0,60})?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
+                seg = re.split(r"取締役会|株主総会|決議", chunk[max(0, r.start() - 80):r.start()])[-1]  # この行の中だけ
+                if re.search(r"優先\s*株|種類\s*株式", seg):
+                    continue
+                rec, eff = first_date(r.group(1)), first_date(r.group(2))
+                # 直前の見出しが「効力発生日 | 基準日」の順なら入れ替える
+                hd = [(h.start(), h.group(1)) for h in re.finditer(r"(基準日\s*\|\s*効力発生日|効力発生日\s*\|\s*基準日)", chunk[:r.start()])]
+                if hd and hd[-1][1].startswith("効力発生日"):
+                    rec, eff = eff, rec
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
                 if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
                     pay.setdefault(rec.month, eff.month)
-            continue
-        for r in re.finditer(r"\|\s*[^|\d]{0,12}[\d,]+(?:\.\d+)?\s*(?:円(?:\d+銭)?)?(?:\s*\(内訳\)[^|]{0,60})?\s*\|(?:\s*(?:円|利益剰余金|資本剰余金|その他資本剰余金)\s*\|){0,2}\s*" + D + r"\s*\|\s*" + D, chunk):
-            seg = re.split(r"取締役会|株主総会|決議", chunk[max(0, r.start() - 80):r.start()])[-1]  # この行の中だけ
-            if re.search(r"優先\s*株|種類\s*株式", seg):
-                continue
-            rec, eff = first_date(r.group(1)), first_date(r.group(2))
-            # 直前の見出しが「効力発生日 | 基準日」の順なら入れ替える
-            hd = [(h.start(), h.group(1)) for h in re.finditer(r"(基準日\s*\|\s*効力発生日|効力発生日\s*\|\s*基準日)", chunk[:r.start()])]
-            if hd and hd[-1][1].startswith("効力発生日"):
-                rec, eff = eff, rec
-            if rec is None or eff is None:  # ありえない日付（2月30日など）
-                continue
-            if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
-                pay.setdefault(rec.month, eff.month)
-        for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*\|?\s*" + D, chunk):
-            rec, eff = first_date(r.group(1)), first_date(r.group(2))
-            if rec is None or eff is None:  # ありえない日付（2月30日など）
-                continue
-            if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
-                pay.setdefault(rec.month, eff.month)
+            for r in re.finditer(r"基準日\s*\|?\s*" + D + r"\s*\|?\s*\d?\s*(?:\([^)]{1,2}\)\s*|[・･]\s*)?効力発生日\s*\|?\s*" + D, chunk):
+                rec, eff = first_date(r.group(1)), first_date(r.group(2))
+                if rec is None or eff is None:  # ありえない日付（2月30日など）
+                    continue
+                if fy_start <= rec <= fy_end and 0 < (eff - rec).days <= 200:
+                    pay.setdefault(rec.month, eff.month)
+        return pay
+    pay = pay_from(t)
+    if not pay and half and half.get("text"):  # 有報に無いとき：半期報告書の配当の注記の、基準日が当期の行
+        pay = pay_from(half["text"])
+        res["payFromHalf"] = bool(pay)
     res["paymentMonths"] = sorted(set(pay.values()))
+    res["paymentByRecordMonth"] = {str(k): v for k, v in sorted(pay.items())}
 
     events = []
     for doc in (ann, half):
@@ -1032,6 +1055,9 @@ def process(code, meta, raw=None):
     for k in ("splits",):
         a[k], dropped_a = drop_before_listing(a[k], a["listingDate"])
         b[k], _ = drop_before_listing(b[k], a["listingDate"])
+    if b.get("payFromHalf") and not a["paymentMonths"]:
+        a["paymentMonths"], a["paymentByRecordMonth"] = b["paymentMonths"], b["paymentByRecordMonth"]
+        notes.append("有報に配当の効力発生日が無く、半期報告書の配当の注記（基準日が当期の行）から支払月を出した")
     mism = compare(a, b)
     adjusted = None
     if a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] and len(a["dividendRows"]) >= 2:
