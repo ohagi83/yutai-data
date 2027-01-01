@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当事項は?(あり|有り)ません|当該事項は?(あり|有り)ません|[-―－—]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -387,13 +387,14 @@ def split_events_from_rows(sec, texts=()):
     for n in refs:
         mm = re.search(r"(?:\(注\)\s*|\s|^)%d\s*[.．)）]\s*" % n, notes_text) or \
             re.search(r"\(注\s*%d\s*\)\s*(?!\|)" % n, notes_text) or \
-            re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック)" % n, notes_text)
+            re.search(r"(?:\(注\)\s*|\s|^)%d\s+(?=\d{4}年|普通株式|当社|株式|有償|自己|新株|ストック)" % n, notes_text) or \
+            re.search(r"\(注\)\s*%d\s+" % n, notes_text)
         if mm:
             starts.append((mm.start(), mm.end(), n))
     starts.sort()
     for i, (s, e, n) in enumerate(starts):
         body = notes_text[e:starts[i + 1][0] if i + 1 < len(starts) else len(notes_text)]
-        nx = re.search(r"\s%d\s*[.．](?:(?!\d)|(?=\d{4}年))" % (n + 1), body)  # 行から参照されていない次の注記の手前まで
+        nx = re.search(r"\s%d\s*[.．](?:(?!\d)|(?=\d{4}年))|\(注\)\s*%d\s" % (n + 1, n + 1), body)  # 行から参照されていない次の注記の手前まで
         notes[n] = body[:nx.start()] if nx else body
     if len(refs) == 1 and refs[0] not in notes:
         notes[refs[0]] = notes_text
@@ -701,7 +702,7 @@ def read_a(code, meta, ann, half):
                     if v is not None:
                         out[f"row{i:03d}"] = v + (int(sen.group(1)) / 100 if sen and "." not in cell else 0)
         return out
-    if amounts and "_" not in amounts and 0 < len(amounts) < len(data_rows) \
+    if amounts and "_" not in amounts and 0 < len(amounts) <= len(data_rows) \
             and not any(re.search(r"優先\s*株|種類\s*株式", " ".join(r)) for r in data_rows):
         tb = table_amounts()  # タグが表の行より少ない（一部の行にしかタグが無い）
         if len(tb) == len(data_rows):  # 表の合計が年額と合うときだけ使う（process で判断）
@@ -1044,7 +1045,7 @@ def process(code, meta, raw=None):
     tb = a.get("rowsFromTable")
     if tb and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(tb) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = tb, round(sum(tb), 2)
-        notes.append("配当政策の表の一部の行にしかタグが無く、表の列を読むと主要な経営指標の年額と一致")
+        notes.append("配当政策の表のタグが表と合わず（一部の行にしか無い、または銭が落ちている）、表の列を読むと主要な経営指標の年額と一致")
     alt = a.get("rowsWithoutOld")
     if alt and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] and abs(sum(alt) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
