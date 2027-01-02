@@ -2681,15 +2681,27 @@
       "code": "2503",
       "name": "キリンホールディングス",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": 74, "paymentMonths": [3, 9], "asOf": "2025-12-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
+      "dividend": { "annualPerShare": 74, "paymentMonths": [3, 9], "paymentMonthsEstimated": true, "asOf": "2025-12-31", "basis": "previousActual" },
+      "benefits": [
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minMonths": 12, "content": "QUOカード 500円分", "category": "quo_card", "value": { "amount": 500, "unit": "円" }, "requiresApplication": false },
+            { "minShares": 1000, "minMonths": 12, "continuityMinShares": 100, "content": "QUOカード 1,000円分", "category": "quo_card", "value": { "amount": 1000, "unit": "円" }, "requiresApplication": false },
+            { "minShares": 100, "minMonths": 36, "content": "グループ商品・食事券・寄付から1つ（2,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" },
+            { "minShares": 1000, "minMonths": 36, "continuityMinShares": 100, "content": "グループ商品・食事券・寄付から1つ（4,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" },
+            { "minShares": 3000, "minMonths": 36, "continuityMinShares": 100, "content": "グループ商品・食事券・寄付から1つ（6,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "period", "sameShareholderNumber": true, "summary": "3・6・9・12月末の名簿に同一株主番号で100株以上が連続5回以上記載で1年以上。3年以上の回数の定義は公式に記載なし" },
       "splits": [],
-      "caveats": ["有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100XTVS",
+      "caveats": ["保有1年未満は株数にかかわらず優待なし", "継続保有は四半期末（3・6・9・12月末）の名簿で判定する。長期の判定株数は100株以上", "QUOカードは3月上旬の案内に同封。3年以上の選択品は品目ごとに届く時期が違う（3月中旬〜6月下旬）", "20歳未満はお酒を含む品を選べない", "3年以上はプレミアム優待（工場見学ツアー・限定品など）の抽選にも申し込める", "品目は2025年12月基準の内容。品目は毎年決める"],
+      "sourceUrl": "https://www.kirinholdings.com/jp/investors/stock/benefit/",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "250A",
@@ -3469,15 +3481,34 @@
       "code": "2702",
       "name": "日本マクドナルドホールディングス",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": 56, "paymentMonths": [3], "asOf": "2025-12-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
+      "dividend": { "annualPerShare": 64, "paymentMonths": [3], "paymentMonthsEstimated": true, "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 6,
+          "arrivalMonth": 9,
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "優待食事券 1冊（バーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 1, "unit": "冊" } },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 3冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 3, "unit": "冊" } },
+            { "minShares": 500, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 5冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 5, "unit": "冊" } }
+          ]
+        },
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "優待食事券 1冊（バーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 1, "unit": "冊" } },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 3冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 3, "unit": "冊" } },
+            { "minShares": 500, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 5冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 5, "unit": "冊" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "同一株主番号で100株以上を3回以上連続して名簿に記載（1年以上）" },
       "splits": [],
-      "caveats": ["有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100XS22",
+      "caveats": ["株主番号が変わると連続の回数は数え直し（証券会社の変更・名義や住所の変更・全株売却後の買い直し・NISA口座との移管など）", "デリバリー・モバイルオーダー・セルフオーダーキオスクでは使えない"],
+      "sourceUrl": "https://www.mcd-holdings.co.jp/ir/individual/shareholder_benefits/",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "2705",

@@ -3,6 +3,33 @@
   "updatedAt": "2027-01-02",
   "stocks": [
     {
+      "code": "1605",
+      "name": "INPEX",
+      "recordMonths": [6, 12],
+      "dividend": { "annualPerShare": 112, "paymentMonths": [3, 9], "paymentMonthsEstimated": true, "asOf": "2026-11-12", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 400, "minRecords": 3, "content": "オリジナルQUOカード 1,000円分", "category": "quo_card", "value": { "amount": 1000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 5, "content": "オリジナルQUOカード 2,000円分", "category": "quo_card", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 7, "content": "オリジナルQUOカード 3,000円分", "category": "quo_card", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 800, "minRecords": 3, "continuityMinShares": 400, "content": "オリジナルQUOカード 2,000円分", "category": "quo_card", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 800, "minRecords": 5, "continuityMinShares": 400, "content": "オリジナルQUOカード 5,000円分", "category": "quo_card", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 800, "minRecords": 7, "continuityMinShares": 400, "content": "オリジナルQUOカード 8,000円分", "category": "quo_card", "value": { "amount": 8000, "unit": "円" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "12月末に400株以上。同一株主番号で6月末・12月末の名簿に400株以上で連続3回（1年以上）・5回（2年以上）・7回（3年以上）" },
+      "splits": [],
+      "caveats": ["継続保有の判定は400株以上で数える（800株以上の段も、連続の判定は400株以上）", "400株以上を8年間（同一株主番号で連続17回）保有し、8年に達した年の12月末に800株以上なら、QUOカードに加えてオリジナル記念品を1回だけ贈呈（初回は2027年12月末の判定。記念品の中身は検討中）", "100株以上の株主が応募できる施設見学会（抽選）もある", "継続の起算は2019年12月末の判定から"],
+      "sourceUrl": "https://www.inpex.com/ir/shareholder/benefits.html",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
       "code": "1812",
       "name": "鹿島建設",
       "recordMonths": [3, 9],
@@ -34,6 +61,65 @@
       "sourceUrl": "https://www.sekisuihouse.co.jp/company/financial/holders/yutai/",
       "lastChecked": "2026-12-16",
       "verified": true,
+      "coverage": "full"
+    },
+    {
+      "code": "2503",
+      "name": "キリンホールディングス",
+      "recordMonths": [6, 12],
+      "dividend": { "annualPerShare": 74, "paymentMonths": [3, 9], "paymentMonthsEstimated": true, "asOf": "2025-12-31", "basis": "previousActual" },
+      "benefits": [
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minMonths": 12, "content": "QUOカード 500円分", "category": "quo_card", "value": { "amount": 500, "unit": "円" }, "requiresApplication": false },
+            { "minShares": 1000, "minMonths": 12, "continuityMinShares": 100, "content": "QUOカード 1,000円分", "category": "quo_card", "value": { "amount": 1000, "unit": "円" }, "requiresApplication": false },
+            { "minShares": 100, "minMonths": 36, "content": "グループ商品・食事券・寄付から1つ（2,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" },
+            { "minShares": 1000, "minMonths": 36, "continuityMinShares": 100, "content": "グループ商品・食事券・寄付から1つ（4,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" },
+            { "minShares": 3000, "minMonths": 36, "continuityMinShares": 100, "content": "グループ商品・食事券・寄付から1つ（6,000円相当）＋プレミアム優待の抽選", "category": "catalog", "requiresApplication": true, "applicationNote": "3月上旬に届く案内のURL・QRコードの専用Webか、申込書はがきで選んで申し込む（期限内に申し込んだ人だけに届く）" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "period", "sameShareholderNumber": true, "summary": "3・6・9・12月末の名簿に同一株主番号で100株以上が連続5回以上記載で1年以上。3年以上の回数の定義は公式に記載なし" },
+      "splits": [],
+      "caveats": ["保有1年未満は株数にかかわらず優待なし", "継続保有は四半期末（3・6・9・12月末）の名簿で判定する。長期の判定株数は100株以上", "QUOカードは3月上旬の案内に同封。3年以上の選択品は品目ごとに届く時期が違う（3月中旬〜6月下旬）", "20歳未満はお酒を含む品を選べない", "3年以上はプレミアム優待（工場見学ツアー・限定品など）の抽選にも申し込める", "品目は2025年12月基準の内容。品目は毎年決める"],
+      "sourceUrl": "https://www.kirinholdings.com/jp/investors/stock/benefit/",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
+      "code": "2702",
+      "name": "日本マクドナルドホールディングス",
+      "recordMonths": [6, 12],
+      "dividend": { "annualPerShare": 64, "paymentMonths": [3], "paymentMonthsEstimated": true, "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 6,
+          "arrivalMonth": 9,
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "優待食事券 1冊（バーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 1, "unit": "冊" } },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 3冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 3, "unit": "冊" } },
+            { "minShares": 500, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 5冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 5, "unit": "冊" } }
+          ]
+        },
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "優待食事券 1冊（バーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 1, "unit": "冊" } },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 3冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 3, "unit": "冊" } },
+            { "minShares": 500, "continuityMinShares": 100, "minRecords": 3, "content": "優待食事券 5冊（1冊はバーガー・サイド・ドリンクの引換券 各6枚）", "category": "meal_discount", "value": { "amount": 5, "unit": "冊" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "同一株主番号で100株以上を3回以上連続して名簿に記載（1年以上）" },
+      "splits": [],
+      "caveats": ["株主番号が変わると連続の回数は数え直し（証券会社の変更・名義や住所の変更・全株売却後の買い直し・NISA口座との移管など）", "デリバリー・モバイルオーダー・セルフオーダーキオスクでは使えない"],
+      "sourceUrl": "https://www.mcd-holdings.co.jp/ir/individual/shareholder_benefits/",
+      "lastChecked": "2027-01-02",
+      "verified": false,
       "coverage": "full"
     },
     {
@@ -146,6 +232,41 @@
       "coverage": "full"
     },
     {
+      "code": "3197",
+      "name": "すかいらーくホールディングス",
+      "recordMonths": [6, 12],
+      "dividend": { "annualPerShare": 27, "paymentMonths": [3, 9], "paymentMonthsEstimated": true, "asOf": "2026-08-13", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 6,
+          "arrivalMonth": 9,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 300, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）5,000円分", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）8,000円分", "category": "meal_discount", "value": { "amount": 8000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）17,000円分", "category": "meal_discount", "value": { "amount": 17000, "unit": "円" } }
+          ]
+        },
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 300, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）5,000円分", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）8,000円分", "category": "meal_discount", "value": { "amount": 8000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "グループ店舗で使える株主優待券（電子チケット）17,000円分", "category": "meal_discount", "value": { "amount": 17000, "unit": "円" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "none", "sameShareholderNumber": false, "summary": "継続保有の条件なし（6月末・12月末に100株以上）" },
+      "splits": [],
+      "caveats": ["優待券は郵送の書面のQRコードからスマホで使うか、書面のバーコードをレジで見せて使う。有効期限は約1年", "売店商品・宅配・通販には使えない。一部の業態・店舗は対象外"],
+      "sourceUrl": "https://corp.skylark.co.jp/ir/stock/incentive/",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
       "code": "4519",
       "name": "中外製薬",
       "recordMonths": [6, 12],
@@ -243,6 +364,41 @@
       "coverage": "full"
     },
     {
+      "code": "7182",
+      "name": "ゆうちょ銀行",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 99, "paymentMonths": [6], "paymentMonthsEstimated": true, "asOf": "2026-11-13", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 6,
+          "requiresApplication": true,
+          "applicationNote": "届いた案内のはがき、またははがきのIDでWebから品を選んで申し込む",
+          "tiers": [
+            { "minShares": 500, "minRecords": 1, "content": "カタログギフトから1品（3,000円相当）", "category": "catalog" }
+          ]
+        },
+        {
+          "recordMonth": 3,
+          "effectiveFrom": "2027-03-31",
+          "arrivalMonth": 6,
+          "requiresApplication": true,
+          "applicationNote": "届いた案内のはがき、またははがきのIDでWebから品を選んで申し込む",
+          "tiers": [
+            { "minShares": 500, "minRecords": 1, "content": "カタログギフトから1品（3,000円相当）", "category": "catalog" },
+            { "minShares": 500, "continuityMinShares": 1, "minRecords": 7, "content": "カタログギフトから1品（5,000円相当）", "category": "catalog" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月末・9月末の株主名簿に同一株主番号で7回以上連続して記録（3年以上）" },
+      "splits": [],
+      "caveats": ["優待は3月末基準の年1回。9月末は長期保有の回数の判定にだけ使う", "長期保有の判定中は一部を売っても同一株主番号が続けば対象になりうる（株数は直近の3月末で500株以上）", "申し込まなかった場合は、会社が相当額を社会貢献団体に寄付する", "配当は現在、年1回の期末配当のみ"],
+      "sourceUrl": "https://www.jp-bank.japanpost.jp/ir/stock/ir_stk_yutai.html",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
       "code": "7203",
       "name": "トヨタ自動車",
       "recordMonths": [3, 9],
@@ -290,6 +446,52 @@
       "splits": [{ "date": "2023-09-28", "ratio": 3 }],
       "caveats": ["優待はすべて抽選で、応募しても当たらないことがある", "継続年数は3月・6月・9月・12月末の名簿（同一株主番号）の回数で数える。アプリは3月・9月の名簿だけで判定するため、6月・12月末に名簿から外れていた場合は公式と結果が変わる", "一部の優待は当選後に別途申し込みが必要。会場までの交通費などは自己負担", "当選の案内はメール（グッズは9月中旬、その他は8月中旬）"],
       "sourceUrl": "https://global.honda/jp/investors/stock_bond/compliment.html",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
+      "code": "7272",
+      "name": "ヤマハ発動機",
+      "recordMonths": [6, 12],
+      "dividend": { "annualPerShare": 60, "paymentMonths": [3, 9], "paymentMonthsEstimated": true, "asOf": "2026-11-06", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 12,
+          "requiresApplication": true,
+          "applicationNote": "3月に届く案内を見て、はがきかWebで優待品を選んで申し込む（期限あり）",
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "優待ポイント 1,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 100, "minRecords": 7, "content": "優待ポイント 2,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 300, "minRecords": 1, "content": "優待ポイント 2,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 3,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 1000, "minRecords": 1, "content": "優待ポイント 3,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 4,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 3000, "minRecords": 1, "content": "優待ポイント 4,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 3000, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 5,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" }
+          ]
+        },
+        {
+          "recordMonth": 12,
+          "effectiveFrom": "2026-12-31",
+          "requiresApplication": true,
+          "applicationNote": "3月に届く案内を見て、はがきかWebで優待品を選んで申し込む（期限あり）",
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "優待ポイント 1,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 100, "minRecords": 7, "content": "優待ポイント 3,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 3, "content": "優待ポイント 2,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 300, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 4,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 3, "content": "優待ポイント 3,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 5,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 3000, "continuityMinShares": 100, "minRecords": 3, "content": "優待ポイント 4,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" },
+            { "minShares": 3000, "continuityMinShares": 100, "minRecords": 7, "content": "優待ポイント 6,000（ポイントに応じて優待品を選ぶ）", "category": "catalog" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "12月末の名簿に同一株主番号・100株以上で連続2回以上＝1年以上、4回以上＝3年以上" },
+      "splits": [{ "date": "2023-12-28", "ratio": 3 }],
+      "caveats": ["保有期間は12月末の名簿だけで数える（1年以上＝12月末に連続2回、3年以上＝連続4回）。ここでは6月・12月の名簿の回数に直して3回・7回としている", "長期保有の判定は100株以上での継続保有が条件。株主番号が変わると継続とみなされない", "2026年12月末の名簿から、保有1年未満は対象外・3年以上はポイントを増やす", "6月末基準の中間優待（3,000株以上にカレンダー）は2026年から廃止", "ポイントは繰り越せない。優待品（名産品・関連商品・割引券・寄付など）ごとに届く時期が違う"],
+      "sourceUrl": "https://global.yamaha-motor.com/jp/ir/individual/yutai/",
       "lastChecked": "2027-01-02",
       "verified": false,
       "coverage": "full"
@@ -555,6 +757,41 @@
       "splits": [{ "date": "2024-09-27", "ratio": 10 }],
       "caveats": ["3月と9月の両方を基準日として受け取ることはできない。100株以上になってから先に来る基準日の方の周期が適用される", "申請が必要。申請の受付期間は株主優待サイトで告知され、止まることがある", "社債型種類株式は対象外"],
       "sourceUrl": "https://www.softbank.jp/corp/ir/investor/benefit/",
+      "lastChecked": "2027-01-02",
+      "verified": false,
+      "coverage": "full"
+    },
+    {
+      "code": "9831",
+      "name": "ヤマダホールディングス",
+      "recordMonths": [3, 9],
+      "dividend": { "annualPerShare": 17, "paymentMonths": [6], "paymentMonthsEstimated": true, "asOf": "2026-11-06", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 6,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "自社優待券 500円分（500円券1枚）", "category": "meal_discount", "value": { "amount": 500, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "自社優待券 2,000円分（500円券4枚）", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社優待券 5,000円分（500円券10枚）", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 10000, "minRecords": 1, "content": "自社優待券 25,000円分（500円券50枚）", "category": "meal_discount", "value": { "amount": 25000, "unit": "円" } }
+          ]
+        },
+        {
+          "recordMonth": 9,
+          "arrivalMonth": 12,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "自社優待券 1,000円分（500円券2枚）", "category": "meal_discount", "value": { "amount": 1000, "unit": "円" } },
+            { "minShares": 500, "minRecords": 1, "content": "自社優待券 3,000円分（500円券6枚）", "category": "meal_discount", "value": { "amount": 3000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社優待券 5,000円分（500円券10枚）", "category": "meal_discount", "value": { "amount": 5000, "unit": "円" } },
+            { "minShares": 10000, "minRecords": 1, "content": "自社優待券 25,000円分（500円券50枚）", "category": "meal_discount", "value": { "amount": 25000, "unit": "円" } }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "none", "summary": "3月末・9月末に100株以上（継続保有の条件の記載なし）" },
+      "splits": [],
+      "caveats": ["優待券は税込1,000円の買い物ごとに1枚（500円）使える。1回の買い物で最大50枚", "使えるのはヤマダデンキの店舗（一部FC店を除く）とIDC OTSUKAの店舗。ネット・電話注文や修理・工事などには使えない", "有効期限：3月末分は同年12月末まで、9月末分は翌年6月末まで", "配当は期末（3月末）のみで中間配当は0円の予想"],
+      "sourceUrl": "https://www.yamada-holdings.jp/ir/yutai.html",
       "lastChecked": "2027-01-02",
       "verified": false,
       "coverage": "full"
