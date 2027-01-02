@@ -761,6 +761,18 @@ def read_a(code, meta, ann, half):
         if not amounts:
             amounts = {"_": None}  # 代わりの読み方（表の列）も使わない
             notes.append("配当政策の表は普通株式以外の株式の配当だけ")
+    # 配当政策に表が無く、文で「種類株式（優先株式）1株につき N円」と書かれた額のタグは除く（普通株式の配当ではない）
+    if amounts and "_" not in amounts and not data_rows:
+        pt0 = norm(html_text(pol_html))
+        for k in list(amounts):
+            v = amounts[k]
+            if v is None:
+                continue
+            vs = ("%g" % v)
+            if re.search(r"(?:種類株式|優先株式)[^。]{0,30}1株(?:当たり|につき)\s*" + re.escape(vs) + r"(?:\.0+)?円", pt0) \
+                    and not re.search(r"普通株式[^。]{0,30}1株(?:当たり|につき)\s*" + re.escape(vs) + r"(?:\.0+)?円", pt0):
+                del amounts[k]
+                notes.append("配当政策の文で種類株式の配当と書かれた額を除いた")
     # 現物配当（配当財産の種類が「有価証券」など）の行は除く：金銭の配当ではない
     if amounts and "_" not in amounts and len(data_rows) == len(amounts) and any(any(re.fullmatch(r"\s*有価証券\s*", c) for c in r) for r in data_rows):
         keys = sorted(amounts)
@@ -1259,7 +1271,7 @@ def process(code, meta, raw=None):
         a["dividendRows"], a["rowsSum"] = alt, round(sum(alt), 2)
         notes.append("配当政策の表に前期末の配当（期首から100日以内の決議）の行があり、除くと主要な経営指標の年額と一致")
     nr = a.get("rowsFromNotes")
-    if nr and a["annualPerShare"] is not None and a["rowsSum"] is not None and a["annualPerShare"] != a["rowsSum"] \
+    if nr and a["annualPerShare"] is not None and a["annualPerShare"] != a["rowsSum"] \
             and abs(sum(nr) - a["annualPerShare"]) < 0.01:
         a["dividendRows"], a["rowsSum"] = nr, round(sum(nr), 2)
         notes.append("配当政策の表が当期の配当と合わず（前期の配当の行があり、当期の期末の行が無いなど）、注記の配当の表で基準日が当期の行を足すと主要な経営指標の年額と一致")
