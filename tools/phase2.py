@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—─━]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|ベネフィット・ステーション|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:様|さま)?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|乗車証|乗車券|株主様?限定|ベネフィット・ステーション|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:様|さま)?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -1019,7 +1019,9 @@ def read_a(code, meta, ann, half):
                     day = own.pop() if len(own) == 1 else ds[0].isoformat()
                     events.append({"effectiveDate": day, "recordDate": None, "ratio": ratio})
             # 推移の表の注記の文に、日付つきで書かれた分割・併合（表の行に出ないもの）
-            events += split_events_from_text(re.split(r"\(注\)", html_text(b["html"]), maxsplit=1)[-1]) if "(注)" in norm(html_text(b["html"])) else []
+            bt_ = norm(html_text(b["html"]))
+            nm_ = re.search(r"\(注\)|\(注\s*1\s*\)|(?<![^\s|])注\s*1\s*[.．]", bt_)  # 「(注)」「(注1)」「注1.」
+            events += split_events_from_text(bt_[nm_.end():]) if nm_ else []
         for tag in A_TEXTBLOCKS[5:]:
             for b in doc["blocks"].get(tag, []):
                 events += split_events_from_text(html_text(b["html"]))
