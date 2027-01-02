@@ -4106,14 +4106,12 @@
         {
           "recordMonth": 3,
           "arrivalMonth": 7,
-          "requiresApplication": true,
-          "applicationNote": "2,000円相当以上の段は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）。500円相当の段は申し込みの記載なし",
           "tiers": [
             { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当", "category": "own_products" },
-            { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products" },
-            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 4,000円相当", "category": "own_products" },
-            { "minShares": 2000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 5,000円相当", "category": "own_products" },
-            { "minShares": 2000, "minRecords": 7, "content": "自社グループ製品または寄付 8,000円相当", "category": "own_products" }
+            { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products", "requiresApplication": true, "applicationNote": "株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）" },
+            { "minShares": 1000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 4,000円相当", "category": "own_products", "requiresApplication": true, "applicationNote": "株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）" },
+            { "minShares": 2000, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 5,000円相当", "category": "own_products", "requiresApplication": true, "applicationNote": "株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）" },
+            { "minShares": 2000, "minRecords": 7, "content": "自社グループ製品または寄付 8,000円相当", "category": "own_products", "requiresApplication": true, "applicationNote": "株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）" }
           ]
         }
       ],
