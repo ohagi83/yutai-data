@@ -46,7 +46,7 @@
           "recordMonth": 3,
           "arrivalMonth": 7,
           "requiresApplication": true,
-          "applicationNote": "2,000円相当以上は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）",
+          "applicationNote": "2,000円相当以上の段は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）。500円相当の段は申し込みの記載なし",
           "tiers": [
             { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当", "category": "own_products" },
             { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products" },
@@ -72,6 +72,8 @@
         {
           "recordMonth": 12,
           "arrivalMonth": 2,
+          "requiresApplication": true,
+          "applicationNote": "届いたご案内の申込番号で、ハガキ・FAX・インターネットから申し込む（ご案内のままでは使えない）。施設ご利用券は1枚3,000円分で、有効期限は発行日から6か月",
           "tiers": [
             { "minShares": 300, "minRecords": 1, "minMonths": 24, "content": "グルメカタログ・グループホテル利用券（各3,000円相当）から2点", "category": "catalog" }
           ]
@@ -94,11 +96,11 @@
           "recordMonth": 6,
           "arrivalMonth": 9,
           "tiers": [
-            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分（お米 2kg との交換も可）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
-            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分（お米 4kg との交換も可）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分（お米 5kg との交換も可）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
-            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分（お米 10kg との交換も可）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 4,000円分（食事券の代わりにお米 2kg も選べる）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 6,000円分（食事券の代わりにお米 4kg も選べる）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 9,000円分（食事券の代わりにお米 5kg も選べる）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
+            { "minShares": 4000, "minRecords": 1, "content": "自社食事券 16,000円分（食事券の代わりにお米 10kg も選べる）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
           ]
         },
         {
@@ -117,11 +119,11 @@
           "recordMonth": 12,
           "arrivalMonth": 3,
           "tiers": [
-            { "minShares": 100, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
-            { "minShares": 200, "minRecords": 1, "content": "自社食事券 4,000円分（お米 2kg との交換も可）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
-            { "minShares": 500, "minRecords": 1, "content": "自社食事券 6,000円分（お米 4kg との交換も可）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
-            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 9,000円分（お米 5kg との交換も可）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
-            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 16,000円分（お米 10kg との交換も可）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
+            { "minShares": 200, "minRecords": 1, "content": "自社食事券 2,000円分", "category": "meal_discount", "value": { "amount": 2000, "unit": "円" } },
+            { "minShares": 400, "minRecords": 1, "content": "自社食事券 4,000円分（食事券の代わりにお米 2kg も選べる）", "category": "meal_discount", "value": { "amount": 4000, "unit": "円" } },
+            { "minShares": 1000, "minRecords": 1, "content": "自社食事券 6,000円分（食事券の代わりにお米 4kg も選べる）", "category": "meal_discount", "value": { "amount": 6000, "unit": "円" } },
+            { "minShares": 2000, "minRecords": 1, "content": "自社食事券 9,000円分（食事券の代わりにお米 5kg も選べる）", "category": "meal_discount", "value": { "amount": 9000, "unit": "円" } },
+            { "minShares": 4000, "minRecords": 1, "content": "自社食事券 16,000円分（食事券の代わりにお米 10kg も選べる）", "category": "meal_discount", "value": { "amount": 16000, "unit": "円" } }
           ]
         },
         {
@@ -139,7 +141,7 @@
       ],
       "holdingRule": { "type": "none", "summary": "6月末・12月末の名簿に100株以上。継続保有の条件なし" },
       "splits": [{ "date": "2026-06-29", "ratio": 2 }],
-      "caveats": ["配当は有価証券報告書の2025年12月期の実績（28円）を、2026年7月1日の1株→2株の分割の後の株数に直したもの"],
+      "caveats": ["配当は有価証券報告書の2025年12月期の実績（28円）を、2026年7月1日の1株→2株の分割の後の株数に直したもの", "2026年6月30日の基準日までの優待の表は、公式では分割前の株数（100株・200株・500株・1,000株・2,000株）。分割後の株数（2倍）に直して入れた"],
       "sourceUrl": "https://www.bronco.co.jp/corporate/ir/stock/benefit/",
       "lastChecked": "2027-01-02",
       "verified": true,

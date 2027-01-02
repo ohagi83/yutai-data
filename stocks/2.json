@@ -4107,7 +4107,7 @@
           "recordMonth": 3,
           "arrivalMonth": 7,
           "requiresApplication": true,
-          "applicationNote": "2,000円相当以上は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）",
+          "applicationNote": "2,000円相当以上の段は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）。500円相当の段は申し込みの記載なし",
           "tiers": [
             { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当", "category": "own_products" },
             { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products" },
