@@ -11,7 +11,7 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "splits": [],
       "sourceUrl": "https://www.kajima.co.jp/ir/dividend/",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -45,6 +45,8 @@
         {
           "recordMonth": 3,
           "arrivalMonth": 7,
+          "requiresApplication": true,
+          "applicationNote": "2,000円相当以上は株主様専用WEBサイトで製品または寄付を選んで申し込む（期限あり。申し込まない場合の扱いは公式に記載なし）",
           "tiers": [
             { "minShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 500円相当", "category": "own_products" },
             { "minShares": 200, "continuityMinShares": 100, "minRecords": 2, "content": "自社グループ製品または寄付 2,000円相当", "category": "own_products" },
@@ -57,7 +59,7 @@
       "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続2回以上（100株以上）。8,000円相当は2,000株以上で連続7回以上" },
       "splits": [{ "date": "2025-03-28", "ratio": 2 }],
       "sourceUrl": "https://www.ajinomoto.co.jp/company/jp/ir/stock/stockholder.html",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -65,7 +67,7 @@
       "code": "3003",
       "name": "ヒューリック",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
+      "dividend": { "annualPerShare": 62, "paymentMonths": [3, 9], "asOf": "2025-12-31", "paymentMonthsEstimated": true, "basis": "previousActual" },
       "benefits": [
         {
           "recordMonth": 12,
@@ -78,7 +80,7 @@
       "holdingRule": { "type": "period", "sameShareholderNumber": true, "summary": "12月末の名簿に300株以上、同一株主番号で2年以上継続保有（保有開始年の年末から起算）" },
       "splits": [],
       "sourceUrl": "https://www.hulic.co.jp/ir/stock/compliments.html",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -86,7 +88,7 @@
       "code": "3091",
       "name": "ブロンコビリー",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": null, "paymentMonths": [3, 9], "asOf": "2026-12-16", "paymentMonthsEstimated": true },
+      "dividend": { "annualPerShare": 14, "paymentMonths": [3, 9], "asOf": "2025-12-31", "paymentMonthsEstimated": true, "basis": "previousActual" },
       "benefits": [
         {
           "recordMonth": 6,
@@ -137,8 +139,9 @@
       ],
       "holdingRule": { "type": "none", "summary": "6月末・12月末の名簿に100株以上。継続保有の条件なし" },
       "splits": [{ "date": "2026-06-29", "ratio": 2 }],
+      "caveats": ["配当は有価証券報告書の2025年12月期の実績（28円）を、2026年7月1日の1株→2株の分割の後の株数に直したもの"],
       "sourceUrl": "https://www.bronco.co.jp/corporate/ir/stock/benefit/",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -159,12 +162,13 @@
       "code": "5803",
       "name": "フジクラ",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": null, "paymentMonths": [6, 12], "asOf": "2026-12-16" },
+      "dividend": { "annualPerShare": 37.5, "paymentMonths": [6, 12], "asOf": "2026-03-31", "basis": "previousActual" },
       "benefits": [],
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "splits": [{ "date": "2026-03-30", "ratio": 6 }],
+      "caveats": ["配当は有価証券報告書の2026年3月期の実績（225円）を、2026年4月1日の1株→6株の分割の後の株数に直したもの"],
       "sourceUrl": "https://www.fujikura.co.jp/ir/shareholder-return/",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -177,7 +181,7 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "splits": [{ "date": "2018-09-26", "ratio": 0.2 }, { "date": "2024-06-27", "ratio": 5 }],
       "sourceUrl": "https://www.hitachi.com/ja-jp/ir/stock/dividend/",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     },
@@ -216,7 +220,7 @@
       "holdingRule": { "type": "none", "summary": "株主優待なし" },
       "splits": [{ "date": "2023-12-28", "ratio": 3 }],
       "sourceUrl": "https://www.mitsubishicorp.com/jp/ja/ir/shareholder/allot/",
-      "lastChecked": "2026-12-16",
+      "lastChecked": "2027-01-02",
       "verified": true,
       "coverage": "full"
     }

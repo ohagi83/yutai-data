@@ -654,6 +654,8 @@ def finish_splits(events):
         if not in_window(e):
             continue
         rec = e["recordDate"]
+        if rec and e["effectiveDate"] and not 0 < (dt.date.fromisoformat(e["effectiveDate"]) - dt.date.fromisoformat(rec)).days <= 31:
+            rec = e["recordDate"] = None  # 基準日は効力発生日の前の1か月以内のはず（3137：表の「2026年3月31日現在」を拾っていた）
         e["exDate"] = ex_date(dt.date.fromisoformat(rec)).isoformat() if rec else None
         out.append(e)
     return sorted(out, key=lambda e: e["effectiveDate"] or e["recordDate"])

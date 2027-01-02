@@ -8,9 +8,13 @@
 import calendar
 import datetime as dt
 import json
+import os
 import re
 import sys
 import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from phase2 import ex_date  # noqa: E402
 
 PHASE2 = "work/phase2.jsonl"
 DOCS = "work/phase2_docs.json"
@@ -19,6 +23,7 @@ BENEFIT_STATUS = {"あり": "あり", "なし": "なし", "判断できない": 
 # 書類から値を決められず review.md に回した項目（その銘柄のその項目だけ入れない）
 OMIT = {
     "8303": {"splits": "上場廃止（2023年）と再上場（2025年12月）の間の併合・分割で、再上場の前の取引には使えない（review.md）"},
+    "6574": {"splits": "直近5年に分割2回と併合1回があるが、推移の表で新株予約権の行使と混ざっていて書類だけでは確かめきれないため入れていない（review.md）"},
     "417A": {"annualPerShare": "2025年10月の設立で最初の事業年度が半年。年間配当・支払月は前身の会社の配当と合わせて見る必要がある（review.md）",
              "paymentMonths": None},
 }
@@ -110,8 +115,19 @@ def to_stock(r, docs, today):
     sp = r["splits"]
     if "splits" in omit:
         caveats.append(omit["splits"])
-    elif sp is not None and all(x.get("exDate") for x in sp):
-        s["splits"] = [{"date": x["exDate"], "ratio": x["ratio"]} for x in sorted(sp, key=lambda x: x["exDate"])]
+    elif sp is not None and all(x.get("exDate") or x.get("effectiveDate") for x in sp):
+        out, est = [], []
+        for x in sp:
+            if x.get("exDate"):
+                out.append({"date": x["exDate"], "ratio": x["ratio"]})
+            else:  # 基準日が書類に無い：効力発生日の前日を基準日とみなす（CLAUDE.md）
+                rec = dt.date.fromisoformat(x["effectiveDate"]) - dt.timedelta(days=1)
+                d = ex_date(rec).isoformat()
+                out.append({"date": d, "ratio": x["ratio"], "dateEstimated": True})
+                est.append(f"{x['effectiveDate']}（1→{x['ratio']:g}）")
+        s["splits"] = sorted(out, key=lambda x: x["date"])
+        if est:
+            caveats.append("株式分割・併合の権利落ち日は、書類に基準日が無いため効力発生日の前日を基準日とみなして計算した推定：" + "、".join(est))
     elif sp:
         caveats.append("直近5年に株式分割・併合があるが、権利落ち日を書類から決められないため入れていない")
     caveats.append("有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認")
