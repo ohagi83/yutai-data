@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2027-01-02",
   "attribution": [
     {
       "source": "EDINET閲覧（提出）サイト",
@@ -11,14 +11,14 @@
     }
   ],
   "shards": [
-    { "prefix": "1", "file": "1.json", "updatedAt": "2026-12-29", "count": 2 },
-    { "prefix": "2", "file": "2.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "3", "file": "3.json", "updatedAt": "2026-12-29", "count": 2 },
-    { "prefix": "4", "file": "4.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "5", "file": "5.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "6", "file": "6.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "7", "file": "7.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "8", "file": "8.json", "updatedAt": "2026-12-29", "count": 1 },
-    { "prefix": "9", "file": "9.json", "updatedAt": "2026-12-29", "count": 0 }
+    { "prefix": "1", "file": "1.json", "updatedAt": "2027-01-02", "count": 190 },
+    { "prefix": "2", "file": "2.json", "updatedAt": "2027-01-02", "count": 378 },
+    { "prefix": "3", "file": "3.json", "updatedAt": "2027-01-02", "count": 528 },
+    { "prefix": "4", "file": "4.json", "updatedAt": "2027-01-02", "count": 547 },
+    { "prefix": "5", "file": "5.json", "updatedAt": "2027-01-02", "count": 323 },
+    { "prefix": "6", "file": "6.json", "updatedAt": "2027-01-02", "count": 556 },
+    { "prefix": "7", "file": "7.json", "updatedAt": "2027-01-02", "count": 525 },
+    { "prefix": "8", "file": "8.json", "updatedAt": "2027-01-02", "count": 306 },
+    { "prefix": "9", "file": "9.json", "updatedAt": "2027-01-02", "count": 425 }
   ]
 }

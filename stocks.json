@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2027-01-02",
   "stocks": [
     {
       "code": "1812",
@@ -12,7 +12,8 @@
       "splits": [],
       "sourceUrl": "https://www.kajima.co.jp/ir/dividend/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "1928",
@@ -32,7 +33,8 @@
       "splits": [],
       "sourceUrl": "https://www.sekisuihouse.co.jp/company/financial/holders/yutai/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "2802",
@@ -56,7 +58,8 @@
       "splits": [{ "date": "2025-03-28", "ratio": 2 }],
       "sourceUrl": "https://www.ajinomoto.co.jp/company/jp/ir/stock/stockholder.html",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "3003",
@@ -76,7 +79,8 @@
       "splits": [],
       "sourceUrl": "https://www.hulic.co.jp/ir/stock/compliments.html",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "3091",
@@ -135,7 +139,8 @@
       "splits": [{ "date": "2026-06-29", "ratio": 2 }],
       "sourceUrl": "https://www.bronco.co.jp/corporate/ir/stock/benefit/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "4519",
@@ -147,7 +152,8 @@
       "splits": [{ "date": "2020-06-29", "ratio": 3 }],
       "sourceUrl": "https://www.chugai-pharm.co.jp/ir/share/shareholder_return.html",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "5803",
@@ -159,7 +165,8 @@
       "splits": [{ "date": "2026-03-30", "ratio": 6 }],
       "sourceUrl": "https://www.fujikura.co.jp/ir/shareholder-return/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "6501",
@@ -171,7 +178,8 @@
       "splits": [{ "date": "2018-09-26", "ratio": 0.2 }, { "date": "2024-06-27", "ratio": 5 }],
       "sourceUrl": "https://www.hitachi.com/ja-jp/ir/stock/dividend/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "7203",
@@ -196,7 +204,8 @@
       "splits": [{ "date": "2021-09-29", "ratio": 5 }],
       "sourceUrl": "https://global.toyota/jp/ir/stock/yutai/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     },
     {
       "code": "8058",
@@ -208,7 +217,8 @@
       "splits": [{ "date": "2023-12-28", "ratio": 3 }],
       "sourceUrl": "https://www.mitsubishicorp.com/jp/ja/ir/shareholder/allot/",
       "lastChecked": "2026-12-16",
-      "verified": true
+      "verified": true,
+      "coverage": "full"
     }
   ]
 }

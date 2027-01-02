@@ -1,4 +1,4 @@
-"""stocks.json の銘柄を、コードの先頭の文字ごとの stocks/1.json〜9.json と stocks/index.json に分ける。
+"""stocks.json の銘柄（coverage "full"）と work/phase2.jsonl の銘柄（coverage "edinet"）を、コードの先頭の文字ごとの stocks/1.json〜9.json と stocks/index.json に分ける。
 
 使い方:
   python -I tools/build_shards.py            # stocks.json から作る
@@ -11,6 +11,9 @@ import datetime as dt
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import edinet_stocks  # noqa: E402
 
 SRC = "stocks.json"
 OUT = "stocks"
@@ -111,6 +114,17 @@ def main():
         print("同じ" if again == text else "違う")
         return
     today = dt.date.today().isoformat()
+    # 確認済み（stocks.json、coverage "full"）と、有報だけの銘柄（work/phase2.jsonl、coverage "edinet"）を合わせる
+    full = [dict(s, coverage=s.get("coverage", "full")) for s in data["stocks"]]
+    bad = [s["code"] for s in full if s["coverage"] != "full"]
+    if bad:
+        sys.exit(f"stocks.json に full でない銘柄があります: {bad}")
+    if os.path.exists(edinet_stocks.PHASE2):
+        extra, left = edinet_stocks.edinet_stocks(skip={s["code"] for s in full})
+        print("有報だけの銘柄", len(extra), "入れなかった", left)
+    else:
+        extra = []
+    data = {"stocks": sorted(full + extra, key=lambda s: s["code"])}
     os.makedirs(OUT, exist_ok=True)
     old_index = {}
     if os.path.exists(f"{OUT}/index.json"):

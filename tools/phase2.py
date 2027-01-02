@@ -222,6 +222,10 @@ def benefit_from_note(cell, full):
 AFTER_FY_RE = re.compile(r"当事業年度末日?後に到来した基準日に基づく当事業年度の期末配当")
 
 
+# 「株主優待 今期は行いません。」「当面の間、休止いたします」
+SUSPEND_RE = re.compile(r"(?:今期|当期|本年度?|今年度|当面(?:の間)?)[はもの、,]?[^。|]{0,15}(?:行いません|行わない|実施しません|実施しない|見送|休止|停止)|(?:休止|見送り?|停止)(?:します|いたします|しております|いたしております|とさせて|となります)")
+
+
 def classify_benefit(text):
     t = re.sub(r"^[\s|]+", "", norm(text))
     if not t:
@@ -242,9 +246,15 @@ def classify_benefit(text):
                 and re.search(r"株主優待(?:制度)?を(?:実施|発行|贈呈|導入)して(?:おり|い)", t) and BENEFIT_WORDS.search(t):
             return "あり", ""
         return "判断できない", "廃止の記載がある"
+    if SUSPEND_RE.search(t):
+        return "判断できない", "休止・見送りの記載がある"
     if BENEFIT_WORDS.search(t):
         return "あり", ""
     return "判断できない", "特典の欄の書き方から判断できない"
+
+
+# 「剰余金の配当基準日」「剰余金配当の基準日」「配当の基準日」
+RD_LABEL_RE = re.compile(r"(?:剰余金の?)?配当(?:金)?の?基準日")
 
 
 def record_dates(text, fy_end=None):
@@ -253,7 +263,7 @@ def record_dates(text, fy_end=None):
     if fy_end and re.search(r"(?:毎|各)?事業年度(?:の)?末日|(?<!中間)期末日", t):  # 「毎事業年度末日、毎年2月末日」
         m = int(fy_end[5:7])
         out.append((m, 28 if m == 2 else (30 if m in (4, 6, 9, 11) else 31)))
-    for m, d in re.findall(r"(\d{1,2})月\s*(\d{1,2})日", t):
+    for m, d in re.findall(r"(\d{1,2})\s*月\s*(\d{1,2})\s*日", t):
         out.append((int(m), int(d)))
     for m in re.findall(r"(\d{1,2})月末日?(?![\d])", t):  # 「2月末日」「9月末」
         mm = int(m)
@@ -312,6 +322,12 @@ def split_events_from_text(t):
         lo = max(t.rfind("。", 0, m.start()) + 1, m.start() - 200, 0)
         prefix = t[lo:m.start()]
         # 他社（取引先・保有株式・提携先など）の分割の説明は除く
+        if re.search(r"([^\s、。|()0-9]{2,30})(?:の普通)?株式(?:にかかる|に係る|に関する)\s*$", prefix) and not re.search(r"当社(?:の普通)?株式(?:にかかる|に係る|に関する)\s*$", prefix):
+            continue
+        # 「豊田自動織機株式について、74,100,604株を1株に併合する」：他社の株式の併合
+        oth = re.search(r"([^\s、。|()0-9]{2,30}?)(?:の普通)?株式(?:について|にかかる|に係る)[、,]?[^。]{0,60}$", prefix)
+        if oth and not re.search(r"当社|当行|普通|自己|発行済|優先|種類|[A-Z]種", oth.group(1)):
+            continue
         if "当社" not in prefix:
             subj = re.search(r"([^\s、。|()]{2,30})は[、,]", prefix)
             if re.search(r"株式会社|\(以下|同社|当該会社", prefix) or (subj and subj.group(1) not in ("当社", "当社グループ")):
@@ -322,7 +338,7 @@ def split_events_from_text(t):
             continue
         ctx = re.sub(r"(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])|(?<=\d) (?=株に?つき)", "", t[lo:m.end() + 1500])
         # 推移の表の注記の中なら、次の注記（「 12.」「(注)12」）の手前まで
-        nx = re.search(r"\s1?\d\s*[.．](?![\d])\S|\(注\s*\d+\s*\)", ctx[m.end() - lo:])
+        nx = re.search(r"\s1?\d\s*[.．](?:(?![\d])\S|(?=\d{4}年))|\(注\s*\d+\s*\)", ctx[m.end() - lo:])
         if nx and re.search(r"株式分割\s*\(|株式併合\s*\(|によるもの", ctx[m.end() - lo:m.end() - lo + nx.start()]):
             ctx = ctx[:m.end() - lo + nx.start()]
         k = ctx.find("(注)", m.end() - lo)  # 後ろの「(注)」は別の話（過去の分割の説明など）
@@ -381,7 +397,7 @@ def split_events_from_text(t):
 
 
 ROW_RE = re.compile(D + r"\s*(?:株式(?:分割|併合)\s*)?(?:\(注|※|注(?=\s*\d))\s*([\d,、・]*)\s*\)?\s*([\d,、・]*)")  # 「(注)2」「(注2)」「※2」
-NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})\s*[.．]?\s*(?=[^\d\s,.年月日株円%])")
+NOTE_NUM_RE = re.compile(r"(?:^|\s|\(注\)\s*)(\d{1,2})(?:\s*[.．]?\s*(?=[^\d\s,.年月日株円%])|\s*[.．]\s*(?=\d{4}年))")  # 「8.2025年12月1日を…」も
 
 
 RANGE_RE = re.compile(D + r"\s*[~〜～]\s*" + D)
@@ -535,20 +551,38 @@ def parse_ym(s):
 def listing_date(ann):
     """沿革の表から、最初に株式を上場した年月（日）を取る。上場廃止・子会社の上場は除く。"""
     best = None
+    lists, delists = [], []
     for b in ann["blocks"].get("CompanyHistoryTextBlock", []):
         lines = [" ".join(r) for r in table_rows(b["html"])] or html_text(b["html"]).split("\n")
         for line in lines:
             line = norm(line)
+            # 上場廃止（非公開化など。取引所の統合・市場の変更・持株会社への移行は除く）
+            # 他社（「(株)東横百貨店は…上場廃止」）の行は除く。名前を挙げていても「当社」があれば当社のこと
+            other = re.search(r"\(株\)|株式会社|Co\.|Ltd|Inc\.", line) and "当社" not in line
+            if re.search(r"上場廃止|上場を廃止", line) and not other and not re.search(r"統合|合併|市場(?:区分)?(?:の)?(?:変更|見直し)|移行|指定|株式移転|株式交換|子会社|持株会社|名古屋|大阪|福岡|札幌|GTSM|KOSDAQ|NASDAQ|NYSE|ニューヨーク", line):
+                pd = parse_ym(line)
+                if pd:
+                    delists.append(pd[0])
             if "上場" not in line or re.search(r"上場廃止|廃止|上場準備", line) or not EXCHANGE_RE.search(line):
                 continue
             # 子会社の上場の行は除く（「子会社」が上場より前に出てくる行）
             if re.search(r"子会社[^。]*上場", line):
                 continue
             pd = parse_ym(line)
+            if pd:
+                lists.append((pd[0], pd[1], line[:120]))
             if pd and (best is None or pd[0] < best[0]):
                 best = (pd[0], pd[1], line[:120])
     if not best:
         return None, None
+    # 上場廃止の後に再上場した会社は、再上場の日を上場日にする（非上場の間の分割・併合は入れない）。
+    # 分割を確かめる5年に関わる、6年以内の再上場だけを見る（古い沿革の上場廃止は書き方がまちまちで読み違えやすい）
+    if delists and max(delists) > best[0]:
+        later = [x for x in lists if (x[0] - max(delists)).days > 180 and (TODAY - x[0]).days <= 6 * 366
+                 and not re.search(r"移行|指定替|市場区分|見直し|変更", x[2])
+                 and not (re.search(r"\(株\)|株式会社|Co\.|Ltd|Inc\.", x[2]) and "当社" not in x[2])]
+        if later:
+            best = min(later)
     d, has_day, ev = best
     return (d.isoformat() if has_day else d.strftime("%Y-%m")), ev
 
@@ -708,7 +742,7 @@ def read_a(code, meta, ann, half):
 
     def row_value(label):
         for r in rows:
-            if r and label in re.sub(r"\s", "", r[0]):  # 「剰余金の配当の 基準日」のように空白が入った項目名も
+            if r and (label in re.sub(r"\s", "", r[0]) or (label == "剰余金の配当の基準日" and RD_LABEL_RE.fullmatch(re.sub(r"\s|\(注\)?\d*\)?", "", r[0])))):  # 「剰余金の配当の 基準日」のように空白が入った項目名も
                 vals = [c for c in r[1:] if c]
                 return " ".join(vals)
         for r in rows:  # 1行に「項目 | 値 | 項目 | 値」と2組並んだ表
@@ -719,9 +753,9 @@ def read_a(code, meta, ann, half):
 
     rd = row_value("剰余金の配当の基準日")
     for i, r in enumerate(rows):  # 基準日が次の行に続いている表（「9月30日」の次の行が「3月31日」だけ）
-        if r and "剰余金の配当の基準日" in re.sub(r"\s", "", r[0]):
+        if r and ("剰余金の配当の基準日" in re.sub(r"\s", "", r[0]) or RD_LABEL_RE.fullmatch(re.sub(r"\s|\(注\)?\d*\)?", "", r[0]))):
             for r2 in rows[i + 1:]:
-                if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*\d{1,2}月\s*\d{1,2}日\s*(?:\([^)]{1,10}\))?\s*", norm(" ".join(r2))):
+                if len([c for c in r2 if c.strip()]) == 1 and re.fullmatch(r"\s*(?:(?:中間|期末)配当金?\s*)?(?:毎年\s*)?\d{1,2}\s*月\s*\d{1,2}\s*日\s*(?:\([^)]{1,10}\))?\s*", norm(" ".join(r2))):
                     rd = (rd or "") + " " + norm(" ".join(r2))
                 else:
                     break
@@ -1070,7 +1104,7 @@ def read_b(code, meta, ann, half):
     res = {}
     ops = section(t, r"株式事務の概要\s*】", r"第\s*7\s*【|提出会社の参考情報")
     flat = norm(ops.replace("\n", " "))
-    m = re.search(r"剰余金の\s*配当の\s*基準日\s*(?:\(注\s*\d*\)\s*\d*\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
+    m = re.search(r"(?<![^\s|])(?:剰余金の?\s*)?配当(?:金)?の?\s*基準日\s*(?:\(注\s*\d*\)\s*\d*\s*)?\|\s*(.*?)\s*\|\s*(?:1単元|１単元|単元|株券|$)", flat)
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
@@ -1317,6 +1351,42 @@ def process(code, meta, raw=None):
             notes.append(f"分割・併合（{s['effectiveDate']}）の基準日が書類に無く、権利落ち日を出せない")
     if a.get("unresolvedSplits"):
         notes.append("分割・併合の効力発生日を書類から決められない（splits は入れない）：" + ",".join(a["unresolvedSplits"]))
+    # 期中に分割があり、年額が配当政策の表の合計と同じとき：表の中間配当が分割前の額か分割後に直した額か
+    basis = None
+    fy_s, fy_e = meta["annual"]["periodStart"], meta["annual"]["periodEnd"]
+    if a["annualPerShare"] is not None and a["rowsSum"] is not None and abs(a["annualPerShare"] - a["rowsSum"]) < 0.01 \
+            and len(a["dividendRows"]) == 2 and any(fy_s < (x.get("effectiveDate") or x.get("recordDate") or "") <= fy_e for x in a["splits"] or []):
+        # 配当の総額 ÷ 1株当たり配当額 で、それぞれの配当がどの株数の額かを見る（中間の株数が期末の株数の 1/比率 なら分割前の額）
+        facts = ann["facts"]
+        def by_row(tag):
+            return {f["context"]: to_num(f["value"]) for f in facts.get(tag, []) if "Row" in f["context"]}
+        tot, ps = by_row("TotalAmountOfDividendsDividendsOfSurplus"), by_row("DividendPerShareDividendsOfSurplus")
+        keys = sorted(set(tot) & set(ps), key=lambda k: int(re.search(r"Row(\d+)", k).group(1)))
+        q = 1.0
+        for x in a["splits"] or []:
+            if fy_s < (x.get("effectiveDate") or x.get("recordDate") or "") <= fy_e:
+                q *= x["ratio"]
+        r0, r1 = a["dividendRows"]
+        cur = None
+        if len(keys) == 2 and all(tot[k] and ps[k] for k in keys):
+            sh0, sh1 = tot[keys[0]] / ps[keys[0]], tot[keys[1]] / ps[keys[1]]
+            est = ps[keys[0]] * sh0 / sh1 + ps[keys[1]]
+            cands = [round(r0 / q + r1, 2), round(r0 + r1, 2), round(ps[keys[0]] + ps[keys[1]], 2)]
+            best_ = min(cands, key=lambda c: abs(c - est))
+            if abs(best_ - est) <= 0.03 * est:
+                cur = best_
+        if cur is None:
+            # 総額が無い・合わないときは、配当政策の文に「中間配当は分割前の額」とはっきり書かれているものだけ
+            pol = re.sub(r"\s", "", " ".join(norm(html_text(b_["html"])) for b_ in ann["blocks"].get("DividendPolicyTextBlock", [])))
+            if re.search(r"(?:中間|第2四半期末)[^。]{0,40}(?:分割前の(?:実際の)?(?:配当)?(?:金額|額)|分割(?:考慮)?前\))", pol):
+                cur = round(r0 / q + r1, 2)
+        if cur is not None:
+            basis = "raw" if abs(cur - (r0 + r1)) >= 0.01 else "adjusted"
+            a["currentPerShare"] = cur
+            notes.append(f"期中の分割の後の株数に直した年額は {cur:g}（配当の総額と1株当たり配当額から、中間配当がどちらの株数の額かを見た）")
+        else:
+            basis = "unknown"
+            notes.append("期中の分割の前後で、配当政策の表の中間配当がどちらの株数の額か書類から決められない")
     if not a["paymentMonths"]:
         notes.append("支払月を効力発生日から出せない")
     if meta.get("corrections"):
@@ -1336,7 +1406,8 @@ def process(code, meta, raw=None):
         "listingDate": a["listingDate"],
         "dividend": {"annualPerShare": a["annualPerShare"], "interimPerShare": a["interimPerShare"],
                      "rowsSum": a["rowsSum"], "rows": a["dividendRows"],
-                     "paymentMonths": a["paymentMonths"], "paymentByRecordMonth": a["paymentByRecordMonth"]},
+                     "paymentMonths": a["paymentMonths"], "paymentByRecordMonth": a["paymentByRecordMonth"],
+                     **({"midSplitBasis": basis, "currentPerShare": a.get("currentPerShare")} if basis else {})},
         "splits": None if a.get("unresolvedSplits") else a["splits"],
         "individuals": a["individuals"],
         "website": a["website"],
