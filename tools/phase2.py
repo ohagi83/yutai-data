@@ -236,6 +236,11 @@ def classify_benefit(text):
             rest = re.split(r"\(注\)\s*\d+\s*[.．]", t[ab[0].end():])[0]
             if BENEFIT_WORDS.search(rest) and re.search(r"株主に対して", rest):
                 return "あり", ""
+        # 廃止の文がどれも「…」で名前を挙げた一部の品だけの廃止で、制度は「実施しております」と書かれているもの
+        sents = [x for x in re.split(r"[。]", t) if "廃止" in x]
+        if sents and all(re.search(r"「[^」]{2,40}」\s*(?:は|を|に)", x) and not re.search(r"(?:株主)?優待制度(?:そのもの|全体)?(?:は|を)[^「]{0,10}廃止", x) for x in sents) \
+                and re.search(r"株主優待(?:制度)?を(?:実施|発行|贈呈|導入)して(?:おり|い)", t) and BENEFIT_WORDS.search(t):
+            return "あり", ""
         return "判断できない", "廃止の記載がある"
     if BENEFIT_WORDS.search(t):
         return "あり", ""
