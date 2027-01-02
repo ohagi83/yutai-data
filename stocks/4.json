@@ -6111,15 +6111,31 @@
       "code": "4755",
       "name": "楽天グループ",
       "recordMonths": [6, 12],
-      "dividend": { "annualPerShare": null, "asOf": "2025-12-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
+      "dividend": { "annualPerShare": 0, "asOf": "2025-12-31", "basis": "previousActual" },
+      "benefits": [
+        {
+          "recordMonth": 12,
+          "arrivalMonth": 3,
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "楽天モバイル 音声＋データ30GB/月 6か月無料（翌6月末も100株以上なら6か月延長）", "category": "other", "requiresApplication": true, "applicationNote": "3月中旬に届く案内から専用サイトで申し込む（5月中旬まで）。楽天会員登録が必要" }
+          ]
+        },
+        {
+          "recordMonth": 6,
+          "effectiveFrom": "2027-06-30",
+          "tiers": [
+            { "minShares": 100, "minRecords": 1, "content": "新規株主（2027年1〜6月に株主になった方）：楽天モバイル 音声＋データ30GB/月 6か月無料", "category": "other", "requiresApplication": true, "applicationNote": "6月末名簿の住所に届く案内から申し込む（受付は9月ごろ開始予定）" },
+            { "minShares": 100, "minRecords": 2, "content": "12月末からの継続株主：12月基準の楽天モバイル無料期間を6か月延長", "category": "other" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "12月末と翌6月末の名簿に同一株主番号・100株以上で載ると無料期間を6か月延長" },
       "splits": [],
-      "caveats": ["有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100XTNW",
+      "caveats": ["優待は楽天モバイルの回線（音声＋30GB/月）の無料提供。対応端末・国内での開通・楽天会員登録が必要で、1つの楽天IDで1回まで", "6月基準の優待は2027年1〜6月に新たに株主になった方が対象（第30期の内容）", "12月末の優待の対象者は、申し込まなかった場合も6月末の新規株主向け優待の対象外", "2026年12月期の配当予想は未定（前期は無配）"],
+      "sourceUrl": "https://corp.rakuten.co.jp/investors/stock/preferential.html",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "475A",

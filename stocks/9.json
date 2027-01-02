@@ -455,15 +455,151 @@
       "code": "9048",
       "name": "名古屋鉄道",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 40, "paymentMonths": [6], "asOf": "2026-03-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
+      "dividend": { "annualPerShare": 60, "paymentMonths": [6], "paymentMonthsEstimated": true, "asOf": "2026-11-11", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 6,
+          "tiers": [
+            { "minShares": 200, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）", "category": "other" },
+            { "minShares": 600, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 1000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 6枚", "category": "other" },
+            { "minShares": 2000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 12枚", "category": "other" },
+            { "minShares": 3000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 18枚", "category": "other" },
+            { "minShares": 4000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 24枚", "category": "other" },
+            { "minShares": 5000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 30枚", "category": "other" },
+            { "minShares": 6000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 36枚", "category": "other" },
+            { "minShares": 7000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 42枚", "category": "other" },
+            { "minShares": 8000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 1枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 2枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 5枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 1, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 10枚", "category": "other" }
+          ]
+        },
+        {
+          "recordMonth": 9,
+          "arrivalMonth": 12,
+          "tiers": [
+            { "minShares": 600, "minRecords": 1, "content": "電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 1000, "minRecords": 1, "content": "電車線片道乗車証 6枚", "category": "other" },
+            { "minShares": 2000, "minRecords": 1, "content": "電車線片道乗車証 12枚", "category": "other" },
+            { "minShares": 3000, "minRecords": 1, "content": "電車線片道乗車証 18枚", "category": "other" },
+            { "minShares": 4000, "minRecords": 1, "content": "電車線片道乗車証 24枚", "category": "other" },
+            { "minShares": 5000, "minRecords": 1, "content": "電車線片道乗車証 30枚", "category": "other" },
+            { "minShares": 6000, "minRecords": 1, "content": "電車線片道乗車証 36枚", "category": "other" },
+            { "minShares": 7000, "minRecords": 1, "content": "電車線片道乗車証 42枚", "category": "other" },
+            { "minShares": 8000, "minRecords": 1, "content": "電車・名鉄バス全線乗車証（パス） 1枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 1, "content": "電車・名鉄バス全線乗車証（パス） 2枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 1, "content": "電車・名鉄バス全線乗車証（パス） 5枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 1, "content": "電車・名鉄バス全線乗車証（パス） 10枚", "category": "other" }
+          ]
+        },
+        {
+          "recordMonth": 3,
+          "effectiveFrom": "2027-03-31",
+          "arrivalMonth": 6,
+          "tiers": [
+            { "minShares": 200, "minRecords": 2, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）", "category": "other" },
+            { "minShares": 200, "minRecords": 7, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋長期保有の電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 4枚（うち長期保有分 2枚）", "category": "other" },
+            { "minShares": 1000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 6枚", "category": "other" },
+            { "minShares": 1000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 10枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 2000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 12枚", "category": "other" },
+            { "minShares": 2000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 16枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 3000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 18枚", "category": "other" },
+            { "minShares": 3000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 22枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 4000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 24枚", "category": "other" },
+            { "minShares": 4000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 28枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 5000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 30枚", "category": "other" },
+            { "minShares": 5000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 34枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 6000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 36枚", "category": "other" },
+            { "minShares": 6000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 40枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 7000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 42枚", "category": "other" },
+            { "minShares": 7000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 46枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 8000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 1枚", "category": "other" },
+            { "minShares": 8000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 1枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 2枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 2枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 5枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 5枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 2, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 10枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 10枚＋長期保有の電車線片道乗車証 4枚", "category": "other" }
+          ]
+        },
+        {
+          "recordMonth": 9,
+          "effectiveFrom": "2027-09-30",
+          "arrivalMonth": 12,
+          "tiers": [
+            { "minShares": 200, "minRecords": 7, "content": "長期保有の電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 4枚（うち長期保有分 2枚）", "category": "other" },
+            { "minShares": 1000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 6枚", "category": "other" },
+            { "minShares": 1000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 10枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 2000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 12枚", "category": "other" },
+            { "minShares": 2000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 16枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 3000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 18枚", "category": "other" },
+            { "minShares": 3000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 22枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 4000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 24枚", "category": "other" },
+            { "minShares": 4000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 28枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 5000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 30枚", "category": "other" },
+            { "minShares": 5000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 34枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 6000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 36枚", "category": "other" },
+            { "minShares": 6000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 40枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 7000, "minRecords": 3, "continuityMinShares": 200, "content": "電車線片道乗車証 42枚", "category": "other" },
+            { "minShares": 7000, "minRecords": 7, "continuityMinShares": 200, "content": "電車線片道乗車証 46枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 8000, "minRecords": 3, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 1枚", "category": "other" },
+            { "minShares": 8000, "minRecords": 7, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 1枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 3, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 2枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 7, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 2枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 3, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 5枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 7, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 5枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 3, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 10枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 7, "continuityMinShares": 200, "content": "電車・名鉄バス全線乗車証（パス） 10枚＋長期保有の電車線片道乗車証 4枚", "category": "other" }
+          ]
+        },
+        {
+          "recordMonth": 3,
+          "effectiveFrom": "2028-03-31",
+          "arrivalMonth": 6,
+          "tiers": [
+            { "minShares": 200, "minRecords": 3, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）", "category": "other" },
+            { "minShares": 200, "minRecords": 7, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋長期保有の電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 2枚", "category": "other" },
+            { "minShares": 600, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 4枚（うち長期保有分 2枚）", "category": "other" },
+            { "minShares": 1000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 6枚", "category": "other" },
+            { "minShares": 1000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 10枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 2000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 12枚", "category": "other" },
+            { "minShares": 2000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 16枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 3000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 18枚", "category": "other" },
+            { "minShares": 3000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 22枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 4000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 24枚", "category": "other" },
+            { "minShares": 4000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 28枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 5000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 30枚", "category": "other" },
+            { "minShares": 5000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 34枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 6000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 36枚", "category": "other" },
+            { "minShares": 6000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 40枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 7000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 42枚", "category": "other" },
+            { "minShares": 7000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車線片道乗車証 46枚（うち長期保有分 4枚）", "category": "other" },
+            { "minShares": 8000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 1枚", "category": "other" },
+            { "minShares": 8000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 1枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 2枚", "category": "other" },
+            { "minShares": 20000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 2枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 5枚", "category": "other" },
+            { "minShares": 100000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 5枚＋長期保有の電車線片道乗車証 4枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 3, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 10枚", "category": "other" },
+            { "minShares": 200000, "minRecords": 7, "continuityMinShares": 200, "content": "株主ご優待券 1冊（電車線株主招待乗車証4枚・グループ施設の招待券・割引券）＋電車・名鉄バス全線乗車証（パス） 10枚＋長期保有の電車線片道乗車証 4枚", "category": "other" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "2027年3月末から、3月・9月の名簿に同一株主番号で200株以上を連続3回以上（2027年3月末だけは2026年9月末と2027年3月末の連続2回）。長期保有の追加分は連続7回以上。それまでは継続保有の条件なし" },
       "splits": [],
-      "caveats": ["有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YHOL",
+      "caveats": ["2027年3月末から、継続保有の判定期間中のどの基準日も200株以上が必要（段の株数は直近の基準日の株数）", "長期保有の追加分は電車線片道乗車証（200〜999株は半期2枚、1,000株以上は半期4枚）", "配当は期末のみ（中間配当なし）"],
+      "sourceUrl": "https://www.meitetsu.co.jp/ir/stock_info/treatment/index.html",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "9049",
@@ -2836,29 +2972,59 @@
       "code": "9433",
       "name": "KDDI",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 80, "paymentMonths": [6, 12], "asOf": "2026-03-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
-      "splits": [{ "date": "2025-03-28", "ratio": 2.0, "dateEstimated": true }],
-      "caveats": ["株式分割・併合の権利落ち日は、書類に基準日が無いため効力発生日の前日を基準日とみなして計算した推定：2025-04-01（1→2）", "有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YKG2",
+      "dividend": { "annualPerShare": 84, "paymentMonths": [6, 12], "paymentMonthsEstimated": false, "asOf": "2026-11-06", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 6,
+          "requiresApplication": true,
+          "applicationNote": "期限までに申し込む（2026年度は8月31日締切。申し込まないと贈呈なし）",
+          "tiers": [
+            { "minShares": 200, "minRecords": 3, "content": "Pontaポイント・ローソン/成城石井の商品セット・寄付から1つ選択（2,000円相当）", "category": "catalog" },
+            { "minShares": 200, "minRecords": 11, "content": "Pontaポイント・ローソン/成城石井の商品セット・寄付から1つ選択（3,000円相当）", "category": "catalog" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月末に200株以上。同一株主番号で1年以上（前年3月末から3月・9月の名簿に連続記載）は2,000円相当、5年以上は3,000円相当" },
+      "splits": [{ "date": "2025-03-28", "ratio": 2 }],
+      "caveats": ["保有1年未満は対象外", "申し込まなかった場合は贈呈されず、相当額の一部が寄付される", "商品セットは申し込み後、順次発送（2〜3か月ほど）", "Pontaポイントは au PAY マーケット限定ポイントへ最大1.5倍で交換できる（条件・期限あり）"],
+      "sourceUrl": "https://www.kddi.com/corporate/ir/individual/stockholder/",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "9434",
       "name": "ソフトバンク",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": 8.6, "paymentMonths": [6, 12], "asOf": "2026-03-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
-      "splits": [{ "date": "2024-09-27", "ratio": 10.0, "dateEstimated": true }],
-      "caveats": ["株式分割・併合の権利落ち日は、書類に基準日が無いため効力発生日の前日を基準日とみなして計算した推定：2024-10-01（1→10）", "有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YE76",
+      "dividend": { "annualPerShare": 8.8, "paymentMonths": [6, 12], "paymentMonthsEstimated": true, "asOf": "2026-11-09", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "arrivalMonth": 5,
+          "requiresApplication": true,
+          "applicationNote": "株主優待サイトで申請し PayPay アカウントと連携（保有期間の終わりの基準日が期日。遅れると次の基準日の扱い）",
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "PayPayマネーライト 1,000円分", "category": "points" }
+          ]
+        },
+        {
+          "recordMonth": 9,
+          "arrivalMonth": 11,
+          "requiresApplication": true,
+          "applicationNote": "株主優待サイトで申請し PayPay アカウントと連携（保有期間の終わりの基準日が期日。遅れると次の基準日の扱い）",
+          "tiers": [
+            { "minShares": 100, "minRecords": 3, "content": "PayPayマネーライト 1,000円分", "category": "points" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "recordCount", "sameShareholderNumber": true, "summary": "3月・9月の名簿に同一株主番号で連続3回以上（100株以上を1年以上）。保有期間は3月末〜翌3月末か9月末〜翌9月末のどちらか一方" },
+      "splits": [{ "date": "2024-09-27", "ratio": 10 }],
+      "caveats": ["3月と9月の両方を基準日として受け取ることはできない。100株以上になってから先に来る基準日の方の周期が適用される", "申請が必要。申請の受付期間は株主優待サイトで告知され、止まることがある", "社債型種類株式は対象外"],
+      "sourceUrl": "https://www.softbank.jp/corp/ir/investor/benefit/",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "9435",

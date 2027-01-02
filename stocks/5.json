@@ -1842,15 +1842,28 @@
       "code": "5401",
       "name": "日本製鉄",
       "recordMonths": [3, 9],
-      "dividend": { "annualPerShare": null, "paymentMonths": [6, 12], "asOf": "2026-03-31", "basis": "previousActual" },
-      "benefitStatus": "あり",
-      "holdingRule": { "type": "unknown", "summary": "優待の内容・条件は未確認（有報だけで作った銘柄）" },
-      "splits": [{ "date": "2025-09-29", "ratio": 5.0, "dateEstimated": true }],
-      "caveats": ["株式分割・併合の権利落ち日は、書類に基準日が無いため効力発生日の前日を基準日とみなして計算した推定：2025-10-01（1→5）", "有価証券報告書・半期報告書だけで作ったデータ。公式 IR ページでは未確認"],
-      "sourceUrl": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YF8E",
+      "dividend": { "annualPerShare": 24, "paymentMonths": [6, 12], "paymentMonthsEstimated": true, "asOf": "2026-11-05", "basis": "forecast" },
+      "benefits": [
+        {
+          "recordMonth": 3,
+          "tiers": [
+            { "minShares": 5000, "minRecords": 1, "content": "製鉄所の工場見学会への招待", "category": "other", "requiresApplication": true, "applicationNote": "対象の株主に別途届く案内に従って申し込む（抽選の有無は公式に記載なし）" }
+          ]
+        },
+        {
+          "recordMonth": 9,
+          "tiers": [
+            { "minShares": 5000, "minRecords": 1, "content": "製鉄所の工場見学会への招待", "category": "other", "requiresApplication": true, "applicationNote": "対象の株主に別途届く案内に従って申し込む（抽選の有無は公式に記載なし）" }
+          ]
+        }
+      ],
+      "holdingRule": { "type": "none", "sameShareholderNumber": false, "summary": "継続保有の条件なし（3月末・9月末に5,000株以上）" },
+      "splits": [{ "date": "2025-09-29", "ratio": 5 }],
+      "caveats": ["見学会は年2回（3〜4月頃・10〜11月頃）。どの基準日の案内がどちらの回かは公式に記載なし", "事情により見学会を中止することがある", "2026年3月末の基準日から、経営概況説明会・鹿島アントラーズ観戦・紀尾井ホール演奏会の招待は廃止"],
+      "sourceUrl": "https://www.nipponsteel.com/ir/individual/incentive/",
       "lastChecked": "2027-01-02",
       "verified": false,
-      "coverage": "edinet"
+      "coverage": "full"
     },
     {
       "code": "5406",
