@@ -195,7 +195,7 @@ def ex_date(record_date):
 
 
 NEG_RE = re.compile(r"^(該当(?:する)?事項は?(あり|有り|ござい)ません|該当(?:する)?事項は?ない|該当(?:は)?(あり|有り|ござい)ません|当該事項は?(あり|有り)ません|[-―－—─━]{2,}|該当事項なし|該当なし|なし|無し|ありません|特になし|特にありません|-|―|－|—)[。.]?$")
-BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:様|さま)?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
+BENEFIT_WORDS = re.compile(r"^あり$|^有り$|優待|取扱商品|図書カード|特産品|自社製品|製品[^|]{0,10}セット|ギフト券|見学会|招待|傷害保険|カレンダー|自社商品|円相当|株主様?限定|ベネフィット・ステーション|\d+株以上\s*[^|]{1,20}?\d+\s*(?:点|個|枚|冊|袋|箱|kg)|利用可能|お食事券|食事券|商品[^|]{0,20}(?:お送り|送付)|株主(?:様|さま)?(?:に対し|を対象に)[^|]{0,200}(?:付与|お送り|送付|提供)|無料|贈呈|進呈|割引|優遇|ポイント|クオカード|QUOカード|商品券|カタログ|食事券|株主様ご優待|お米")
 
 
 def benefit_from_note(cell, full):
@@ -415,7 +415,20 @@ def unpack_rows(rows):
                     out.append([d.group(0) + (tail if i == len(ds) - 1 else ""), inc[i], bal[i]] + list(r[3:]))
                 continue
         out.append(r)
-    return out
+    # 日付の行に数が無く、次の行（日付なし）に数だけがある表：2つの行を1つにする
+    merged = []
+    i = 0
+    while i < len(out):
+        r = out[i]
+        nx = out[i + 1] if i + 1 < len(out) else None
+        if r and nx and dates_in(r[0]) and all(to_num(c) is None for c in r[1:]) \
+                and not dates_in(nx[0]) and to_num(nx[0]) is not None:
+            merged.append([r[0]] + list(nx))
+            i += 2
+            continue
+        merged.append(r)
+        i += 1
+    return merged
 
 
 def split_events_from_rows(sec, texts=()):
@@ -912,7 +925,10 @@ def read_a(code, meta, ann, half):
                     pay[pending.month] = ds[0].month
             pending = None  # 縦の表は「基準日」の行のすぐ次の行だけ
         if True:  # 表でなく文で「基準日 日付 … 効力発生日 日付」と書かれたもの（表と文が混ざった注記もある）
-            for r in re.finditer(r"基準日\s*[・･.…]*\s*\|?\s*" + D + r"\s*\|?\s*(?:\(?[\dイロハニホヘト]\)?\s*|[・･]\s*)?効力発生日\s*[・･.…]*\s*\|?\s*" + D, norm(html_text(b["html"]).replace("\n", " "))):
+            btx = norm(html_text(b["html"]).replace("\n", " "))
+            for r in re.finditer(r"基準日\s*[・･.…]*\s*\|?\s*" + D + r"\s*\|?\s*(?:\(?[\dイロハニホヘト]\)?\s*|[・･]\s*)?効力発生日\s*[・･.…]*\s*\|?\s*" + D, btx):
+                if re.search(r"分割|併合", btx[max(0, r.start() - 60):r.start()]):  # 株式分割の日程（「分割の日程 基準日公告日… 基準日… 効力発生日…」）
+                    continue
                 rec, eff = first_date(r.group(1)), first_date(r.group(2))
                 if rec is None or eff is None:  # ありえない日付（2月30日など）
                     continue
@@ -932,6 +948,10 @@ def read_a(code, meta, ann, half):
                 if not ds or len(r) < 3:
                     continue
                 inc, bal = to_num(r[1]), to_num(r[2])
+                if inc is None and bal is None:  # 単位の行の後で、数字が後ろの列にずれている表
+                    nums = [c for c in r[1:] if to_num(c) is not None]
+                    if len(nums) >= 2:
+                        inc, bal = to_num(nums[0]), to_num(nums[1])
                 if inc is None or bal is None or bal - inc <= 0:
                     continue
                 ratio = bal / (bal - inc)
@@ -1035,7 +1055,7 @@ def read_b(code, meta, ann, half):
     rd = m.group(1) if m else None
     pairs = record_dates(rd or "", meta["annual"]["periodEnd"])
     res["recordMonths"], res["recordDay"] = months_and_day(pairs) if pairs else ([], None)
-    m = re.search(r"(?:株[主式]に対する特典|株主優待制度)\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\((?:普通株式|株主優待制度)\)\s*)?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
+    m = re.search(r"(?:株[主式]に対する特典|株主優待制度)\s*(?:\(注\s*[\d、,・]*\)\s*[\d、,・]*)?\s*(?:\([^)|]{1,20}\)\s*)?(?:※[^|]{0,150})?\|\s*(.*?)\s*(?:\|\s*)?(?:(?<!\()\(注\)(?!\s*\d+\s*[.．]?\s*(?:の|に)(?:とおり|通り|記載))|（注）|$)", flat)
     benefit = m.group(1).strip(" |") if m else ""
     m2 = re.search(r"(?:株[主式]に対する特典|株主優待制度)[^|]{0,12}\|\s*(\(注\)\s*\d+|\(注\s*\d+\s*\)|注\s*\d+)\s*(?:\||$)", flat)
     if m2:
